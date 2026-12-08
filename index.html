@@ -1,0 +1,2080 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#3B0707" />
+  <title>The Generator — CBSE Class 9 Question Creator, Exam Simulator &amp; Grounded Solver</title>
+  <link id="manifestLink" rel="manifest" />
+  <link id="faviconLink" rel="icon" type="image/svg+xml" />
+  <link id="appleIconLink" rel="apple-touch-icon" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <style>
+    * {
+      transition: none !important;
+      animation: none !important;
+      box-sizing: border-box;
+    }
+    body {
+      background-color: #FAF9F6;
+      color: #111111;
+      font-family: "Inter", "Noto Sans Devanagari", sans-serif;
+      margin: 0;
+      padding: 0;
+    }
+    .exam-sheet {
+      background-color: #FFFFFF;
+      color: #111111;
+      font-family: Georgia, "Times New Roman", "Noto Sans Devanagari", serif;
+      line-height: 1.65;
+    }
+    .exam-fullscreen {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      overflow-y: auto;
+      background-color: #FFFFFF;
+      padding: 2rem;
+    }
+    @media print {
+      body { background: #FFFFFF !important; color: #111111 !important; }
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      .exam-sheet { border: none !important; box-shadow: none !important; padding: 0 !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOP BAR -->
+  <header class="no-print bg-[#3B0707] text-[#FAF9F6] border-b border-[#D6D3D1] px-4 py-3 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div id="headerLogo" class="w-9 h-9 flex-shrink-0"></div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight">The Generator</h1>
+          <p class="text-xs text-[#FAF9F6]/80">CBSE Class 9 Question Creator, Exam Simulator &amp; Grounded Solver</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="refreshBtn" onclick="handleRefreshClick()" class="px-3 py-1.5 rounded text-xs font-semibold border border-[#D6D3D1]" style="background-color:#E5E5E5;color:#666666;">Synced</button>
+        <button onclick="openApiKeyModal()" class="px-3 py-1.5 rounded text-xs font-medium bg-[#FAF9F6] text-[#111111] border border-[#D6D3D1]">API Key</button>
+        <button onclick="exportVault()" class="px-3 py-1.5 rounded text-xs font-medium bg-[#FAF9F6] text-[#111111] border border-[#D6D3D1]">Export Vault (.json)</button>
+        <label class="px-3 py-1.5 rounded text-xs font-medium bg-[#FAF9F6] text-[#111111] border border-[#D6D3D1] cursor-pointer">
+          Import Vault (.json)
+          <input type="file" accept=".json" class="hidden" onchange="importVault(event)" />
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <!-- STATUS BANNER -->
+  <div id="statusBar" class="no-print hidden bg-[#FFFFFF] border-b border-[#D6D3D1] px-4 py-2 text-xs text-[#111111]">
+    <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
+      <span id="statusText" class="font-medium"></span>
+      <div class="flex items-center gap-2">
+        <div id="progressWrap" class="hidden w-40 bg-[#FAF9F6] border border-[#D6D3D1] h-2 rounded overflow-hidden">
+          <div id="progressBar" class="bg-[#3B0707] h-full" style="width:0%"></div>
+        </div>
+        <button id="cancelGenBtn" onclick="cancelActiveRequest()" class="hidden px-2.5 py-1 rounded bg-[#3B0707] text-[#FAF9F6] font-semibold">Cancel</button>
+        <button onclick="hideStatus()" class="text-[#525252] px-1">Dismiss</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN CONTAINER -->
+  <main class="max-w-7xl w-full mx-auto px-4 py-5 flex-1 space-y-5">
+
+    <!-- PART SWITCHER -->
+    <div class="no-print flex flex-wrap items-center justify-between gap-3 bg-[#FFFFFF] border border-[#D6D3D1] p-2 rounded">
+      <div class="flex gap-2">
+        <button id="tabPart1" onclick="switchPart(1)" class="px-4 py-2 rounded text-sm font-semibold bg-[#3B0707] text-[#FAF9F6]">
+          Part 1: CBSE Question Generator &amp; Exam Simulator
+        </button>
+        <button id="tabPart2" onclick="switchPart(2)" class="px-4 py-2 rounded text-sm font-semibold bg-[#FAF9F6] text-[#111111] border border-[#D6D3D1]">
+          Part 2: The Grounded Solver
+        </button>
+      </div>
+      <div class="text-xs text-[#525252]" id="vaultSummary">IndexedDB Vault: Initializing...</div>
+    </div>
+
+    <!-- SHARED SUBJECT & CHAPTER VAULT -->
+    <section class="no-print bg-[#FFFFFF] border border-[#D6D3D1] rounded p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#D6D3D1] pb-3">
+        <div>
+          <h2 class="text-sm font-bold text-[#3B0707] uppercase tracking-wide">Shared NCERT Class 9 Chapter Vault</h2>
+          <p class="text-xs text-[#525252]">Upload textbook PDFs once. Indexed locally page-by-page for both Exam Generation and Grounded Solving.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="px-3 py-1.5 rounded text-xs font-semibold bg-[#3B0707] text-[#FAF9F6] cursor-pointer">
+            Link Subject Folder
+            <input type="file" webkitdirectory multiple accept=".pdf" class="hidden" onchange="handleBatchFiles(event)" />
+          </label>
+          <label class="px-3 py-1.5 rounded text-xs font-semibold bg-[#FAF9F6] text-[#111111] border border-[#D6D3D1] cursor-pointer">
+            Select Multiple PDFs
+            <input type="file" multiple accept=".pdf" class="hidden" onchange="handleBatchFiles(event)" />
+          </label>
+        </div>
+      </div>
+
+      <!-- SUBJECT TABS -->
+      <div id="subjectTabs" class="flex flex-wrap gap-1.5"></div>
+
+      <!-- CHAPTER TABLE -->
+      <div class="overflow-x-auto border border-[#D6D3D1] rounded">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="bg-[#FAF9F6] border-b border-[#D6D3D1] text-[#525252]">
+              <th class="p-2 w-8"><input type="checkbox" id="selectAllCh" onchange="toggleSelectAllChapters(this.checked)" /></th>
+              <th class="p-2">Chapter</th>
+              <th class="p-2">Book / Stream</th>
+              <th class="p-2">Vault Status</th>
+              <th class="p-2 text-right">PDF Actions</th>
+            </tr>
+          </thead>
+          <tbody id="chapterTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ================= PART 1: QUESTION GENERATOR & EXAM SIMULATOR ================= -->
+    <section id="part1Section" class="space-y-5">
+
+      <!-- GENERATION CONTROLS -->
+      <div class="no-print bg-[#FFFFFF] border border-[#D6D3D1] rounded p-4 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#D6D3D1] pb-2">
+          <h2 class="text-sm font-bold text-[#3B0707] uppercase tracking-wide">Exam &amp; Drill Configuration</h2>
+          <div class="flex gap-2">
+            <button id="mode1ABtn" onclick="setGenMode('1A')" class="px-3 py-1 rounded text-xs font-semibold bg-[#3B0707] text-[#FAF9F6]">Mode 1A: Full CBSE Pattern Paper</button>
+            <button id="mode1BBtn" onclick="setGenMode('1B')" class="px-3 py-1 rounded text-xs font-semibold bg-[#FAF9F6] text-[#111111] border border-[#D6D3D1]">Mode 1B: Page &amp; Type Drill</button>
+          </div>
+        </div>
+
+        <!-- MODE 1A FORM -->
+        <div id="mode1AForm" class="space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-[#525252] mb-1">Total Marks Preset</label>
+              <select id="marksPreset" onchange="applyMarksPreset()" class="w-full border border-[#D6D3D1] rounded px-2.5 py-1.5 text-xs bg-[#FFFFFF]">
+                <option value="30">30 Marks (2 Batches)</option>
+                <option value="40">40 Marks (2 Batches)</option>
+                <option value="50">50 Marks (2 Batches)</option>
+                <option value="80" selected>80 Marks — Full Board (3 Batches)</option>
+                <option value="100">100 Marks (3 Batches)</option>
+                <option value="custom">Custom Marks</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-[#525252] mb-1">Target Marks</label>
+              <input type="number" id="totalMarksInput" value="80" min="10" max="120" onchange="recalcDistAndTime()" class="w-full border border-[#D6D3D1] rounded px-2.5 py-1.5 text-xs bg-[#FFFFFF]" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-[#525252] mb-1">Allotted Time (Auto 1.5m/mark)</label>
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="adjustExamMinutes(-10)" class="px-2 py-1.5 border border-[#D6D3D1] rounded text-xs bg-[#FAF9F6]">-10m</button>
+                <input type="number" id="allottedMinutesInput" value="120" min="10" max="300" class="w-full border border-[#D6D3D1] rounded px-2 py-1.5 text-xs text-center bg-[#FFFFFF]" />
+                <button type="button" onclick="adjustExamMinutes(10)" class="px-2 py-1.5 border border-[#D6D3D1] rounded text-xs bg-[#FAF9F6]">+10m</button>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-[#525252] mb-1">Difficulty Focus</label>
+              <select id="difficultySelect" class="w-full border border-[#D6D3D1] rounded px-2.5 py-1.5 text-xs bg-[#FFFFFF]">
+                <option value="Balanced CBSE Competency + Standard">Balanced CBSE Competency + Standard</option>
+                <option value="High-Order Competency, Case-Based & Numericals">High-Order Competency &amp; Numericals</option>
+                <option value="Foundational NCERT Concept Check">Foundational NCERT Concept Check</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-7 gap-2 pt-1">
+            <div>
+              <label class="block text-[11px] text-[#525252]">MCQs (1M)</label>
+              <input type="number" id="distMcq" value="16" min="0" max="40" onchange="syncMarksFromDist()" class="w-full border border-[#D6D3D1] rounded px-2 py-1 text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-[#525252]">A-R (1M)</label>
+              <input type="number" id="distAr" value="4" min="0" max="20" onchange="syncMarksFromDist()" class="w-full border border-[#D6D3D1] rounded px-2 py-1 text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-[#525252]">VSA (2M)</label>
+              <input type="number" id="distVsa" value="6" min="0" max="20" onchange="syncMarksFromDist()" class="w-full border border-[#D6D3D1] rounded px-2 py-1 text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-[#525252]">SA (3M)</label>
+              <input type="number" id="distSa" value="7" min="0" max="20" onchange="syncMarksFromDist()" class="w-full border border-[#D6D3D1] rounded px-2 py-1 text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-[#525252]">LA (5M)</label>
+              <input type="number" id="distLa" value="3" min="0" max="15" onchange="syncMarksFromDist()" class="w-full border border-[#D6D3D1] rounded px-2 py-1 text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-[#525252]">Case-Based (4M)</label>
+              <input type="number" id="distCase" value="3" min="0" max="10" onchange="syncMarksFromDist()" class="w-full border border-[#D6D3D1] rounded px-2 py-1 text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-[#525252]">Numericals / Concept (3M)</label>
+              <input type="number" id="distNum" value="0" min="0" max="15" onchange="syncMarksFromDist()" class="w-full border border-[#D6D3D1] rounded px-2 py-1 text-xs" />
+            </div>
+          </div>
+        </div>
+
+        <!-- MODE 1B FORM -->
+        <div id="mode1BForm" class="hidden grid grid-cols-1 sm:grid-cols-5 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-[#525252] mb-1">Target Chapter</label>
+            <select id="drillChapterSelect" onchange="markRefreshNeeded()" class="w-full border border-[#D6D3D1] rounded px-2.5 py-1.5 text-xs bg-[#FFFFFF]"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-[#525252] mb-1">Start Page</label>
+            <input type="number" id="drillStartPage" value="1" min="1" onchange="markRefreshNeeded()" class="w-full border border-[#D6D3D1] rounded px-2.5 py-1.5 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-[#525252] mb-1">End Page</label>
+            <input type="number" id="drillEndPage" value="5" min="1" onchange="markRefreshNeeded()" class="w-full border border-[#D6D3D1] rounded px-2.5 py-1.5 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-[#525252] mb-1">Questions (1–10)</label>
+            <input type="number" id="drillCount" value="5" min="1" max="10" onchange="markRefreshNeeded()" class="w-full border border-[#D6D3D1] rounded px-2.5 py-1.5 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-[#525252] mb-1">Question Type</label>
+            <select id="drillType" onchange="markRefreshNeeded()" class="w-full border border-[#D6D3D1] rounded px-2.5 py-1.5 text-xs bg-[#FFFFFF]">
+              <option value="MCQs (1M)">MCQs (1M)</option>
+              <option value="Assertion–Reasoning (1M)">Assertion–Reasoning (1M)</option>
+              <option value="Case-Based 4M">Case-Based 4M</option>
+              <option value="SA (3M)">SA (3M)</option>
+              <option value="LA (5M)">LA (5M)</option>
+              <option value="Conceptual Problems (3M)">Conceptual Problems (3M)</option>
+              <option value="Numericals (3M)">Numericals (3M)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#D6D3D1]">
+          <span class="text-xs text-[#525252]">Deduplication active: automatically avoids repeating the last 20 question stems per chapter.</span>
+          <button onclick="generateExamPaper()" class="px-4 py-2 rounded text-xs font-bold bg-[#3B0707] text-[#FAF9F6]">
+            Generate Exam Paper
+          </button>
+        </div>
+      </div>
+
+      <!-- ACTIVE EXAM WINDOW -->
+      <div id="examWorkspace" class="hidden space-y-4">
+        <!-- EXAM ACTION BAR -->
+        <div class="no-print bg-[#FFFFFF] border border-[#D6D3D1] rounded p-3 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="toggleFullScreenExam()" class="px-3 py-1.5 rounded text-xs font-semibold bg-[#FAF9F6] text-[#111111] border border-[#D6D3D1]">
+              Full-Screen / Full-Page View
+            </button>
+            <button onclick="printQuestionPaperOnly()" class="px-3 py-1.5 rounded text-xs font-semibold bg-[#FAF9F6] text-[#111111] border border-[#D6D3D1]">
+              Save Question Paper as PDF
+            </button>
+            <button id="unlockSolutionsBtn" onclick="requestUnlock('solutions')" class="px-3 py-1.5 rounded text-xs font-semibold bg-[#3B0707] text-[#FAF9F6]">
+              Unlock Solutions &amp; Marking Scheme
+            </button>
+            <button onclick="requestUnlock('printSolutions')" class="px-3 py-1.5 rounded text-xs font-semibold bg-[#FAF9F6] text-[#111111] border border-[#D6D3D1]">
+              Save Solutions &amp; Marking Scheme as PDF
+            </button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="submitAndScoreExam()" class="px-3 py-1.5 rounded text-xs font-bold bg-[#3B0707] text-[#FAF9F6]">
+              Submit Paper &amp; Self-Score
+            </button>
+          </div>
+        </div>
+
+        <!-- CALM BLACK-AND-WHITE EXAM PAPER -->
+        <div id="examPaperContainer" class="exam-sheet border border-[#D6D3D1] rounded p-6 sm:p-10 space-y-6">
+          <div class="no-print hidden justify-end mb-4" id="exitFullScreenWrap">
+            <button onclick="toggleFullScreenExam()" class="px-3 py-1.5 border border-black text-black text-xs font-semibold rounded">Exit Full-Page View</button>
+          </div>
+
+          <div class="border-b-2 border-black pb-4 text-center space-y-1">
+            <div class="text-xs uppercase tracking-widest font-semibold">Central Board of Secondary Education — Class IX Practice Examination</div>
+            <h3 id="paperTitle" class="text-xl font-bold"></h3>
+            <p id="paperSubtitle" class="text-xs"></p>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 text-left text-xs border-t border-black mt-3">
+              <div><strong>Name:</strong> ______________________</div>
+              <div><strong>Roll No.:</strong> ___________________</div>
+              <div><strong>Time Allotted:</strong> <span id="paperTimeDisplay"></span></div>
+              <div class="sm:text-right"><strong>Maximum Marks:</strong> <span id="paperMarksDisplay"></span></div>
+            </div>
+          </div>
+
+          <div id="paperInstructions" class="text-xs border-b border-black pb-3">
+            <strong>General Instructions:</strong> All questions are compulsory. Marks are indicated against each question. For Physics and Mathematics numericals, follow GTFFSA (Given, To Find, Figure, Formula, Substitution, Answer with SI units).
+          </div>
+
+          <div id="questionsRenderArea" class="space-y-6"></div>
+        </div>
+
+        <!-- DIAGNOSTIC FEEDBACK & REMEDIAL ROUTING -->
+        <div id="diagnosticSection" class="no-print hidden bg-[#FFFFFF] border border-[#D6D3D1] rounded p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#D6D3D1] pb-2">
+            <h3 class="text-sm font-bold text-[#3B0707] uppercase">Diagnostic Improvement Report &amp; Remediation</h3>
+            <span id="scoreSummaryBadge" class="text-xs font-bold text-[#111111]"></span>
+          </div>
+          <div id="diagnosticBody" class="space-y-3 text-xs leading-relaxed"></div>
+          <div id="appRoutingBox" class="p-3 bg-[#FAF9F6] border border-[#D6D3D1] rounded text-xs space-y-2"></div>
+          <div class="flex flex-wrap gap-2 pt-2">
+            <button onclick="copyWeakTopicNote()" class="px-3 py-1.5 rounded text-xs font-semibold bg-[#FAF9F6] text-[#111111] border border-[#D6D3D1]">
+              Copy Weak-Topic Focus Note
+            </button>
+            <button onclick="generateRemedialWorksheet()" class="px-4 py-1.5 rounded text-xs font-bold bg-[#3B0707] text-[#FAF9F6]">
+              Generate Targeted Remedial Practice Sheet
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SAVED PAPERS ARCHIVE -->
+      <div class="no-print bg-[#FFFFFF] border border-[#D6D3D1] rounded p-4 space-y-2">
+        <h3 class="text-xs font-bold text-[#3B0707] uppercase tracking-wide">Saved Exam Papers &amp; Remedial Worksheets</h3>
+        <div id="savedPapersList" class="text-xs text-[#525252]">No saved papers yet.</div>
+      </div>
+    </section>
+
+    <!-- ================= PART 2: THE GROUNDED SOLVER ================= -->
+    <section id="part2Section" class="hidden space-y-5">
+      <div class="no-print bg-[#FFFFFF] border border-[#D6D3D1] rounded p-4 space-y-4">
+        <div class="border-b border-[#D6D3D1] pb-2">
+          <h2 class="text-sm font-bold text-[#3B0707] uppercase tracking-wide">Part 2: Grounded Question Paper Solver</h2>
+          <p class="text-xs text-[#525252]">Step 1: Tick relevant chapters above. Step 2: Upload a photo, camera snap, or PDF of any test paper to extract questions. Step 3: Solve strictly from your indexed textbook pages.</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <label class="p-3 border border-[#D6D3D1] rounded bg-[#FAF9F6] text-xs cursor-pointer block">
+            <span class="font-bold text-[#3B0707] block mb-1">Upload Question Paper Photo(s)</span>
+            <span class="text-[#525252]">Select JPG/PNG images of worksheet or test</span>
+            <input type="file" accept="image/*" multiple class="hidden" onchange="handleSolverUpload(event, 'image')" />
+          </label>
+          <label class="p-3 border border-[#D6D3D1] rounded bg-[#FAF9F6] text-xs cursor-pointer block">
+            <span class="font-bold text-[#3B0707] block mb-1">Camera Snap (Tablet / Phone)</span>
+            <span class="text-[#525252]">Capture physical question sheet directly</span>
+            <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleSolverUpload(event, 'image')" />
+          </label>
+          <label class="p-3 border border-[#D6D3D1] rounded bg-[#FAF9F6] text-xs cursor-pointer block">
+            <span class="font-bold text-[#3B0707] block mb-1">Upload Question Paper PDF</span>
+            <span class="text-[#525252]">Extract numbered questions from PDF</span>
+            <input type="file" accept=".pdf" class="hidden" onchange="handleSolverUpload(event, 'pdf')" />
+          </label>
+        </div>
+
+        <!-- EXTRACTED EDITABLE QUESTIONS -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold text-[#111111]">Extracted / Editable Numbered Questions (One per line, e.g., "Q1 [3M]: State Newton's second law...")</label>
+            <button onclick="addBlankSolverQuestion()" class="px-2.5 py-1 rounded text-xs border border-[#D6D3D1] bg-[#FAF9F6]">+ Add Question</button>
+          </div>
+          <div id="solverQuestionsList" class="space-y-2"></div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#D6D3D1]">
+          <label class="flex items-center gap-2 text-xs text-[#111111] cursor-pointer">
+            <input type="checkbox" id="solverLockToggle" checked />
+            <span>Require Supervisor Password Lock on Grounded Solutions</span>
+          </label>
+          <button onclick="solveGroundedQuestions()" class="px-4 py-2 rounded text-xs font-bold bg-[#3B0707] text-[#FAF9F6]">
+            Retrieve Pages &amp; Generate Grounded Solutions
+          </button>
+        </div>
+      </div>
+
+      <!-- GROUNDED SOLUTIONS OUTPUT -->
+      <div id="solverOutputWrap" class="hidden space-y-3">
+        <div class="no-print bg-[#FFFFFF] border border-[#D6D3D1] rounded p-3 flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-bold text-[#3B0707]">Grounded CBSE Marking-Scheme Solutions</span>
+          <div class="flex gap-2">
+            <button id="solverUnlockBtn" onclick="requestUnlock('solver')" class="px-3 py-1.5 rounded text-xs font-semibold bg-[#3B0707] text-[#FAF9F6]">
+              Unlock Grounded Solutions
+            </button>
+            <button onclick="printSolverSolutions()" class="px-3 py-1.5 rounded text-xs font-semibold bg-[#FAF9F6] text-[#111111] border border-[#D6D3D1]">
+              Save Solutions as PDF
+            </button>
+          </div>
+        </div>
+        <div id="solverSolutionsSheet" class="exam-sheet border border-[#D6D3D1] rounded p-6 sm:p-8 space-y-5"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- NON-BLINKING 3-MINUTE EXAM TIMER PILL -->
+  <div id="examTimerPill" class="no-print hidden fixed bottom-4 right-4 bg-white border border-black text-black text-xs font-medium px-3 py-1.5 rounded z-40">
+    120 min left
+  </div>
+
+  <!-- BATCH AUTO-IDENTIFIER MODAL -->
+  <div id="batchMatchModal" class="no-print hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-[#FFFFFF] border border-[#D6D3D1] rounded max-w-3xl w-full p-5 space-y-4 max-h-[85vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-[#D6D3D1] pb-2">
+        <h3 class="text-sm font-bold text-[#3B0707]">Page 1–2 Chapter Auto-Identification</h3>
+        <button onclick="closeBatchMatchModal()" class="text-xs text-[#525252]">Close</button>
+      </div>
+      <p class="text-xs text-[#525252]">Verify or adjust the auto-detected NCERT chapter mapping before indexing into IndexedDB.</p>
+      <div class="overflow-y-auto flex-1 border border-[#D6D3D1] rounded">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="bg-[#FAF9F6] border-b border-[#D6D3D1]">
+              <th class="p-2">PDF Filename</th>
+              <th class="p-2">Detected Page 1–2 Snippet</th>
+              <th class="p-2">Target NCERT Chapter</th>
+            </tr>
+          </thead>
+          <tbody id="batchMatchBody"></tbody>
+        </table>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeBatchMatchModal()" class="px-3 py-1.5 rounded text-xs border border-[#D6D3D1] bg-[#FAF9F6]">Cancel</button>
+        <button onclick="confirmBatchIndexing()" class="px-4 py-1.5 rounded text-xs font-bold bg-[#3B0707] text-[#FAF9F6]">Index Matched Chapters</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SUPERVISOR PASSWORD MODAL -->
+  <div id="passwordModal" class="no-print hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-[#FFFFFF] border border-[#D6D3D1] rounded max-w-sm w-full p-5 space-y-4">
+      <h3 class="text-sm font-bold text-[#3B0707]">Supervisor Verification Required</h3>
+      <p class="text-xs text-[#525252]">Enter the Supervisor Password to unlock solutions, marking schemes, or AI grading.</p>
+      <input type="password" id="supervisorPwdInput" placeholder="Enter supervisor password" onkeydown="if(event.key==='Enter') verifySupervisorPwd()" class="w-full border border-[#D6D3D1] rounded px-3 py-2 text-sm bg-[#FFFFFF]" />
+      <p id="pwdErrorMsg" class="hidden text-xs text-[#3B0707] font-semibold">Incorrect supervisor password.</p>
+      <div class="flex justify-end gap-2">
+        <button onclick="closePasswordModal()" class="px-3 py-1.5 rounded text-xs border border-[#D6D3D1] bg-[#FAF9F6]">Cancel</button>
+        <button onclick="verifySupervisorPwd()" class="px-4 py-1.5 rounded text-xs font-bold bg-[#3B0707] text-[#FAF9F6]">Unlock</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- API KEY MODAL -->
+  <div id="apiKeyModal" class="no-print hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-[#FFFFFF] border border-[#D6D3D1] rounded max-w-md w-full p-5 space-y-4">
+      <h3 class="text-sm font-bold text-[#3B0707]">Gemini API Key Setup</h3>
+      <p class="text-xs text-[#525252]">Stored locally in your browser via <code>localStorage</code>. Never uploaded anywhere except directly to Google Gemini API endpoints.</p>
+      <input type="password" id="apiKeyInput" placeholder="Paste your Gemini API key (AIza...)" class="w-full border border-[#D6D3D1] rounded px-3 py-2 text-xs bg-[#FFFFFF]" />
+      <div class="flex justify-end gap-2">
+        <button onclick="closeApiKeyModal()" class="px-3 py-1.5 rounded text-xs border border-[#D6D3D1] bg-[#FAF9F6]">Close</button>
+        <button onclick="saveApiKey()" class="px-4 py-1.5 rounded text-xs font-bold bg-[#3B0707] text-[#FAF9F6]">Save Key Locally</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. IRON-MAN EMBLEM SVG, FAVICON, CANVAS PNG PWA ICONS & SERVICE WORKER
+       ========================================================================= */
+    const IRON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="100%" height="100%">
+      <rect x="4" y="4" width="120" height="120" rx="26" fill="#3B0707" stroke="#D97706" stroke-width="4"/>
+      <path d="M64 16 L96 34 L102 74 L84 108 L44 108 L26 74 L32 34 Z" fill="#D97706"/>
+      <path d="M64 16 L80 34 L76 58 L52 58 L48 34 Z" fill="#3B0707"/>
+      <polygon points="36,56 56,62 52,68 34,62" fill="#FAF9F6"/>
+      <polygon points="92,56 72,62 76,68 94,62" fill="#FAF9F6"/>
+      <path d="M46 84 L82 84 L76 96 L52 96 Z" fill="#3B0707"/>
+      <polygon points="64,98 71,110 57,110" fill="#FAF9F6"/>
+    </svg>`;
+
+    function initBrandAndPwa() {
+      document.getElementById("headerLogo").innerHTML = IRON_SVG;
+      const svgUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(IRON_SVG);
+      document.getElementById("faviconLink").href = svgUrl;
+      document.getElementById("appleIconLink").href = svgUrl;
+
+      const img = new Image();
+      img.onload = function () {
+        function makePng(size) {
+          const c = document.createElement("canvas");
+          c.width = size;
+          c.height = size;
+          const ctx = c.getContext("2d");
+          ctx.drawImage(img, 0, 0, size, size);
+          return c.toDataURL("image/png");
+        }
+        const manifest = {
+          name: "The Generator — CBSE Class 9 Exam & Solver",
+          short_name: "The Generator",
+          start_url: "./",
+          display: "standalone",
+          background_color: "#FAF9F6",
+          theme_color: "#3B0707",
+          icons: [
+            { src: makePng(192), sizes: "192x192", type: "image/png" },
+            { src: makePng(512), sizes: "512x512", type: "image/png" }
+          ]
+        };
+        const mBlob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
+        document.getElementById("manifestLink").href = URL.createObjectURL(mBlob);
+      };
+      img.src = svgUrl;
+
+      if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+        const swCode = `
+          const CACHE = "generator-shell-v1";
+          self.addEventListener("install", e => {
+            e.waitUntil(caches.open(CACHE).then(c => c.addAll(["./"])));
+            self.skipWaiting();
+          });
+          self.addEventListener("fetch", e => {
+            if (e.request.method !== "GET") return;
+            e.respondWith(
+              caches.match(e.request).then(cached => cached || fetch(e.request).then(res => {
+                if (res && res.status === 200) {
+                  const copy = res.clone();
+                  caches.open(CACHE).then(c => c.put(e.request, copy));
+                }
+                return res;
+              }).catch(() => cached))
+            );
+          });
+        `;
+        const swBlob = new Blob([swCode], { type: "application/javascript" });
+        navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+      }
+    }
+
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+
+    /* =========================================================================
+       2. CLASS 9 NCERT SUBJECT & CHAPTER ROSTER (DOUBLE-QUOTED FOR HINDI SAFETY)
+       ========================================================================= */
+    const ROSTER = [
+      // Science
+      { id: "sci-c1", subject: "Science", stream: "Chemistry", title: "Ch. 1: Matter in Our Surroundings" },
+      { id: "sci-c2", subject: "Science", stream: "Chemistry", title: "Ch. 2: Is Matter Around Us Pure?" },
+      { id: "sci-c3", subject: "Science", stream: "Chemistry", title: "Ch. 3: Atoms and Molecules" },
+      { id: "sci-c4", subject: "Science", stream: "Chemistry", title: "Ch. 4: Structure of the Atom" },
+      { id: "sci-b1", subject: "Science", stream: "Biology", title: "Ch. 5: The Fundamental Unit of Life" },
+      { id: "sci-b2", subject: "Science", stream: "Biology", title: "Ch. 6: Tissues" },
+      { id: "sci-p1", subject: "Science", stream: "Physics", title: "Ch. 7: Motion" },
+      { id: "sci-p2", subject: "Science", stream: "Physics", title: "Ch. 8: Force and Laws of Motion" },
+      { id: "sci-p3", subject: "Science", stream: "Physics", title: "Ch. 9: Gravitation" },
+      { id: "sci-p4", subject: "Science", stream: "Physics", title: "Ch. 10: Work and Energy" },
+      { id: "sci-p5", subject: "Science", stream: "Physics", title: "Ch. 11: Sound" },
+      { id: "sci-b3", subject: "Science", stream: "Biology", title: "Ch. 12: Improvement in Food Resources" },
+
+      // Mathematics (Ganita Manjari)
+      { id: "mat-1", subject: "Mathematics", stream: "Ganita Manjari", title: "Ch. 1: Number Systems" },
+      { id: "mat-2", subject: "Mathematics", stream: "Ganita Manjari", title: "Ch. 2: Polynomials" },
+      { id: "mat-3", subject: "Mathematics", stream: "Ganita Manjari", title: "Ch. 3: Coordinate Geometry" },
+      { id: "mat-4", subject: "Mathematics", stream: "Ganita Manjari", title: "Ch. 4: Linear Equations in Two Variables" },
+      { id: "mat-5", subject: "Mathematics", stream: "Ganita Manjari", title: "Ch. 5: Introduction to Euclid's Geometry" },
+      { id: "mat-6", subject: "Mathematics", stream: "Ganita Manjari", title: "Ch. 6: Lines and Angles" },
+      { id: "mat-7", subject: "Mathematics", stream: "Ganita Manjari", title: "Ch. 7: Triangles" },
+      { id: "mat-8", subject: "Mathematics", stream: "Ganita Manjari", title: "Ch. 8: Quadrilaterals" },
+      { id: "mat-9", subject: "Mathematics", stream: "Ganita Manjari", title: "Ch. 9: Circles" },
+      { id: "mat-10", subject: "Mathematics", stream: "Ganita Manjari", title: "Ch. 10: Heron's Formula" },
+      { id: "mat-11", subject: "Mathematics", stream: "Ganita Manjari", title: "Ch. 11: Surface Areas and Volumes" },
+      { id: "mat-12", subject: "Mathematics", stream: "Ganita Manjari", title: "Ch. 12: Statistics" },
+
+      // Social Science (Understanding Society Parts I & II)
+      { id: "sst-p1-1", subject: "Social Science", stream: "Understanding Society Pt. I", title: "Pt. I Ch. 1: The French Revolution & Modern World" },
+      { id: "sst-p1-2", subject: "Social Science", stream: "Understanding Society Pt. I", title: "Pt. I Ch. 2: Socialism in Europe and the Russian Revolution" },
+      { id: "sst-p1-3", subject: "Social Science", stream: "Understanding Society Pt. I", title: "Pt. I Ch. 3: Nazism and the Rise of Hitler" },
+      { id: "sst-p1-4", subject: "Social Science", stream: "Understanding Society Pt. I", title: "Pt. I Ch. 4: Forest Society, Pastoralists & Livelihoods" },
+      { id: "sst-p1-5", subject: "Social Science", stream: "Understanding Society Pt. I", title: "Pt. I Ch. 5: What is Democracy? Why Democracy?" },
+      { id: "sst-p1-6", subject: "Social Science", stream: "Understanding Society Pt. I", title: "Pt. I Ch. 6: Constitutional Design & Electoral Politics" },
+      { id: "sst-p2-1", subject: "Social Science", stream: "Understanding Society Pt. II", title: "Pt. II Ch. 1: India — Size, Location & Physical Features" },
+      { id: "sst-p2-2", subject: "Social Science", stream: "Understanding Society Pt. II", title: "Pt. II Ch. 2: Life on Earth — Drainage, Climate & Biosphere" },
+      { id: "sst-p2-3", subject: "Social Science", stream: "Understanding Society Pt. II", title: "Pt. II Ch. 3: Population & People as Resource" },
+      { id: "sst-p2-4", subject: "Social Science", stream: "Understanding Society Pt. II", title: "Pt. II Ch. 4: Poverty as a Challenge & Food Security" },
+
+      // English (Kaveri)
+      { id: "eng-1", subject: "English", stream: "Kaveri", title: "Unit 1: The Fun They Had / The Road Not Taken" },
+      { id: "eng-2", subject: "English", stream: "Kaveri", title: "Unit 2: The Sound of Music / Wind" },
+      { id: "eng-3", subject: "English", stream: "Kaveri", title: "Unit 3: The Little Girl / Rain on the Roof" },
+      { id: "eng-4", subject: "English", stream: "Kaveri", title: "Unit 4: A Truly Beautiful Mind / The Lake Isle of Innisfree" },
+      { id: "eng-5", subject: "English", stream: "Kaveri", title: "Unit 5: The Snake and the Mirror / A Legend of the Northland" },
+      { id: "eng-6", subject: "English", stream: "Kaveri", title: "Unit 6: My Childhood / No Men Are Foreign" },
+      { id: "eng-7", subject: "English", stream: "Kaveri", title: "Unit 7: Reach for the Top / On Killing a Tree" },
+      { id: "eng-8", subject: "English", stream: "Kaveri", title: "Unit 8: Kathmandu / A Slumber Did My Spirit Seal" },
+      { id: "eng-9", subject: "English", stream: "Kaveri", title: "Unit 9: If I Were You" },
+
+      // Hindi (Ganga)
+      { id: "hin-1", subject: "Hindi", stream: "Ganga", title: "पाठ 1: दो बैलों की कथा — प्रेमचंद" },
+      { id: "hin-2", subject: "Hindi", stream: "Ganga", title: "पाठ 2: ल्हासा की ओर — राहुल सांकृत्यायन" },
+      { id: "hin-3", subject: "Hindi", stream: "Ganga", title: "पाठ 3: उपभोक्तावाद की संस्कृति — श्यामाचरण दुबे" },
+      { id: "hin-4", subject: "Hindi", stream: "Ganga", title: "पाठ 4: साँवले सपनों की याद — जाबिर हुसैन" },
+      { id: "hin-5", subject: "Hindi", stream: "Ganga", title: "पाठ 5: प्रेमचंद के फटे जूते — हरिशंकर परसाई" },
+      { id: "hin-6", subject: "Hindi", stream: "Ganga", title: "पाठ 6: मेरे बचपन के दिन — महादेवी वर्मा" },
+      { id: "hin-7", subject: "Hindi", stream: "Ganga", title: "पाठ 7: साखियाँ एवं सबद — कबीर" },
+      { id: "hin-8", subject: "Hindi", stream: "Ganga", title: "पाठ 8: वाख — ललद्यद" },
+      { id: "hin-9", subject: "Hindi", stream: "Ganga", title: "पाठ 9: सवैये — रसखान" },
+      { id: "hin-10", subject: "Hindi", stream: "Ganga", title: "पाठ 10: कैदी और कोकिला — माखनलाल चतुर्वेदी" },
+      { id: "hin-11", subject: "Hindi", stream: "Ganga", title: "पाठ 11: ग्राम श्री — सुमित्रानंदन पंत" },
+      { id: "hin-12", subject: "Hindi", stream: "Ganga", title: "पाठ 12: मेघ आए — सर्वेश्वरदयाल सक्सेना" },
+      { id: "hin-13", subject: "Hindi", stream: "Ganga", title: "पाठ 13: बच्चे काम पर जा रहे हैं — राजेश जोशी" }
+    ];
+
+    const SUBJECTS = ["Science", "Mathematics", "Social Science", "English", "Hindi"];
+    const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash"];
+
+    /* =========================================================================
+       3. APPLICATION STATE & INDEXEDDB STORAGE
+       ========================================================================= */
+    let db = null;
+    let activePart = 1;
+    let activeSubject = "Science";
+    let genMode = "1A";
+    let tickedChapters = new Set(["sci-p1"]);
+    let chapterIndexMap = {}; // chapterId -> { chapterId, subject, folderName, fileName, numPages, isScanned, pages: [{pageNum, text, imageDataUrl?}] }
+    let dedupHistory = {}; // chapterId -> [stems]
+    let savedPapers = [];
+    let pendingBatchMatches = [];
+    let activeAbortController = null;
+
+    // Exam state
+    let currentExam = null;
+    let solutionsUnlocked = false;
+    let pendingUnlockAction = null;
+    let timerInterval = null;
+    let timerRemainingSec = 0;
+
+    // Solver state
+    let solverQuestions = [{ id: 1, text: "", marks: 3 }];
+    let solverSolutionsData = null;
+    let solverUnlocked = false;
+
+    function openDatabase() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open("TheGeneratorVaultDB", 1);
+        req.onupgradeneeded = e => {
+          const idb = e.target.result;
+          if (!idb.objectStoreNames.contains("chapters")) idb.createObjectStore("chapters", { keyPath: "chapterId" });
+          if (!idb.objectStoreNames.contains("papers")) idb.createObjectStore("papers", { keyPath: "paperId" });
+          if (!idb.objectStoreNames.contains("dedup")) idb.createObjectStore("dedup", { keyPath: "chapterId" });
+        };
+        req.onsuccess = e => {
+          db = e.target.result;
+          resolve(db);
+        };
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function loadAllFromVault() {
+      if (!db) return;
+      const tx = db.transaction(["chapters", "papers", "dedup"], "readonly");
+      const chReq = tx.objectStore("chapters").getAll();
+      const paReq = tx.objectStore("papers").getAll();
+      const deReq = tx.objectStore("dedup").getAll();
+      await new Promise(res => { tx.oncomplete = res; });
+      chapterIndexMap = {};
+      (chReq.result || []).forEach(item => { chapterIndexMap[item.chapterId] = item; });
+      savedPapers = (paReq.result || []).sort((a, b) => b.createdAt - a.createdAt);
+      dedupHistory = {};
+      (deReq.result || []).forEach(item => { dedupHistory[item.chapterId] = item.stems || []; });
+      updateVaultSummary();
+      renderChapterTable();
+      populateDrillChapterDropdown();
+      renderSavedPapers();
+    }
+
+    async function saveChapterToVault(record) {
+      chapterIndexMap[record.chapterId] = record;
+      if (db) {
+        const tx = db.transaction("chapters", "readwrite");
+        tx.objectStore("chapters").put(record);
+      }
+      updateVaultSummary();
+      renderChapterTable();
+      populateDrillChapterDropdown();
+    }
+
+    async function removeChapterFromVault(chapterId) {
+      delete chapterIndexMap[chapterId];
+      if (db) {
+        const tx = db.transaction("chapters", "readwrite");
+        tx.objectStore("chapters").delete(chapterId);
+      }
+      updateVaultSummary();
+      renderChapterTable();
+      populateDrillChapterDropdown();
+      showStatus("Removed chapter PDF from IndexedDB vault.");
+    }
+
+    async function saveDedupStems(chapterIds, newStems) {
+      if (!newStems.length) return;
+      chapterIds.forEach(cid => {
+        const existing = dedupHistory[cid] || [];
+        const merged = [...newStems, ...existing].slice(0, 20);
+        dedupHistory[cid] = merged;
+        if (db) {
+          const tx = db.transaction("dedup", "readwrite");
+          tx.objectStore("dedup").put({ chapterId: cid, stems: merged });
+        }
+      });
+    }
+
+    async function savePaperToArchive(paperObj) {
+      savedPapers = [paperObj, ...savedPapers.filter(p => p.paperId !== paperObj.paperId)].slice(0, 30);
+      if (db) {
+        const tx = db.transaction("papers", "readwrite");
+        tx.objectStore("papers").put(paperObj);
+      }
+      renderSavedPapers();
+    }
+
+    function updateVaultSummary() {
+      const count = Object.keys(chapterIndexMap).length;
+      const totalPages = Object.values(chapterIndexMap).reduce((sum, c) => sum + (c.numPages || 0), 0);
+      document.getElementById("vaultSummary").textContent = `IndexedDB Vault: ${count} chapters (${totalPages} pages indexed)`;
+    }
+
+    /* =========================================================================
+       4. PERSISTENT GREEN REFRESH BUTTON & STATUS BAR
+       ========================================================================= */
+    function markRefreshNeeded() {
+      const btn = document.getElementById("refreshBtn");
+      btn.style.backgroundColor = "#15803D";
+      btn.style.color = "#FFFFFF";
+      btn.textContent = "Refresh Needed";
+    }
+
+    function markSynced() {
+      const btn = document.getElementById("refreshBtn");
+      btn.style.backgroundColor = "#E5E5E5";
+      btn.style.color = "#666666";
+      btn.textContent = "Synced";
+    }
+
+    function handleRefreshClick() {
+      markSynced();
+      if (activePart === 1) {
+        generateExamPaper();
+      } else {
+        solveGroundedQuestions();
+      }
+    }
+
+    function showStatus(msg, progressPct = null, showCancel = false) {
+      const bar = document.getElementById("statusBar");
+      bar.classList.remove("hidden");
+      document.getElementById("statusText").textContent = msg;
+      const pWrap = document.getElementById("progressWrap");
+      const pBar = document.getElementById("progressBar");
+      if (progressPct !== null) {
+        pWrap.classList.remove("hidden");
+        pBar.style.width = Math.min(100, Math.max(0, progressPct)) + "%";
+      } else {
+        pWrap.classList.add("hidden");
+      }
+      const cBtn = document.getElementById("cancelGenBtn");
+      if (showCancel) cBtn.classList.remove("hidden");
+      else cBtn.classList.add("hidden");
+    }
+
+    function hideStatus() {
+      document.getElementById("statusBar").classList.add("hidden");
+    }
+
+    function cancelActiveRequest() {
+      if (activeAbortController) {
+        activeAbortController.abort();
+        activeAbortController = null;
+      }
+      markRefreshNeeded();
+      showStatus("Request cancelled. Ready when you are.");
+    }
+
+    /* =========================================================================
+       5. NAVIGATION, SUBJECT TABS & CHAPTER TABLE
+       ========================================================================= */
+    function switchPart(partNum) {
+      activePart = partNum;
+      markRefreshNeeded();
+      const t1 = document.getElementById("tabPart1");
+      const t2 = document.getElementById("tabPart2");
+      const s1 = document.getElementById("part1Section");
+      const s2 = document.getElementById("part2Section");
+      if (partNum === 1) {
+        t1.className = "px-4 py-2 rounded text-sm font-semibold bg-[#3B0707] text-[#FAF9F6]";
+        t2.className = "px-4 py-2 rounded text-sm font-semibold bg-[#FAF9F6] text-[#111111] border border-[#D6D3D1]";
+        s1.classList.remove("hidden");
+        s2.classList.add("hidden");
+      } else {
+        t2.className = "px-4 py-2 rounded text-sm font-semibold bg-[#3B0707] text-[#FAF9F6]";
+        t1.className = "px-4 py-2 rounded text-sm font-semibold bg-[#FAF9F6] text-[#111111] border border-[#D6D3D1]";
+        s2.classList.remove("hidden");
+        s1.classList.add("hidden");
+      }
+    }
+
+    function renderSubjectTabs() {
+      const wrap = document.getElementById("subjectTabs");
+      wrap.innerHTML = SUBJECTS.map(sub => {
+        const active = sub === activeSubject;
+        const cls = active
+          ? "px-3 py-1.5 rounded text-xs font-semibold bg-[#3B0707] text-[#FAF9F6]"
+          : "px-3 py-1.5 rounded text-xs font-medium bg-[#FAF9F6] text-[#111111] border border-[#D6D3D1]";
+        return `<button onclick="selectSubject('${sub}')" class="${cls}">${sub}</button>`;
+      }).join("");
+    }
+
+    function selectSubject(sub) {
+      activeSubject = sub;
+      markRefreshNeeded();
+      renderSubjectTabs();
+      renderChapterTable();
+      populateDrillChapterDropdown();
+    }
+
+    function renderChapterTable() {
+      const tbody = document.getElementById("chapterTableBody");
+      const rows = ROSTER.filter(c => c.subject === activeSubject);
+      tbody.innerHTML = rows.map(ch => {
+        const indexed = chapterIndexMap[ch.id];
+        const checked = tickedChapters.has(ch.id) ? "checked" : "";
+        let statusHtml = `<span class="text-[#525252]">Not uploaded</span>`;
+        if (indexed) {
+          statusHtml = indexed.isScanned
+            ? `<span class="font-semibold text-[#3B0707]">${indexed.numPages} pages (Scanned PDF — Vision Fallback)</span>`
+            : `<span class="font-semibold text-[#111111]">${indexed.numPages} pages indexed</span>`;
+        }
+        return `
+          <tr class="border-b border-[#D6D3D1] hover:bg-[#FAF9F6]">
+            <td class="p-2"><input type="checkbox" ${checked} onchange="toggleChapterTick('${ch.id}', this.checked)" /></td>
+            <td class="p-2 font-medium text-[#111111]">${ch.title}</td>
+            <td class="p-2 text-[#525252]">${ch.stream}</td>
+            <td class="p-2">${statusHtml}</td>
+            <td class="p-2 text-right space-x-1">
+              <label class="px-2 py-1 rounded border border-[#D6D3D1] bg-[#FAF9F6] text-[#111111] cursor-pointer inline-block">
+                ${indexed ? "Replace" : "+ Upload PDF"}
+                <input type="file" accept=".pdf" class="hidden" onchange="handleSingleChapterUpload(event, '${ch.id}')" />
+              </label>
+              ${indexed ? `<button onclick="removeChapterFromVault('${ch.id}')" class="px-2 py-1 rounded border border-[#D6D3D1] bg-[#FFFFFF] text-[#525252]">Remove</button>` : ""}
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function toggleChapterTick(cid, isChecked) {
+      if (isChecked) tickedChapters.add(cid);
+      else tickedChapters.delete(cid);
+      markRefreshNeeded();
+    }
+
+    function toggleSelectAllChapters(isChecked) {
+      ROSTER.filter(c => c.subject === activeSubject).forEach(ch => {
+        if (isChecked) tickedChapters.add(ch.id);
+        else tickedChapters.delete(ch.id);
+      });
+      markRefreshNeeded();
+      renderChapterTable();
+    }
+
+    function populateDrillChapterDropdown() {
+      const sel = document.getElementById("drillChapterSelect");
+      const rows = ROSTER.filter(c => c.subject === activeSubject);
+      sel.innerHTML = rows.map(ch => {
+        const idx = chapterIndexMap[ch.id];
+        const tag = idx ? ` (${idx.numPages}p)` : " (No PDF)";
+        return `<option value="${ch.id}">${ch.title}${tag}</option>`;
+      }).join("");
+    }
+
+    /* =========================================================================
+       6. ZERO-HANG PDF INDEXER + PAGE 1–2 AUTO-IDENTIFIER
+       ========================================================================= */
+    async function extractPdfPagesNonBlocking(file, onProgress) {
+      const arrayBuf = await file.arrayBuffer();
+      const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuf }).promise;
+      const numPages = pdfDoc.numPages;
+      const pages = [];
+      let totalChars = 0;
+
+      for (let p = 1; p <= numPages; p++) {
+        const page = await pdfDoc.getPage(p);
+        const textContent = await page.getTextContent();
+        const pageText = textContent.items.map(it => it.str).join(" ").replace(/\s+/g, " ").trim();
+        totalChars += pageText.length;
+        pages.push({ pageNum: p, text: pageText });
+
+        if (onProgress) onProgress(Math.round((p / numPages) * 100), p, numPages);
+        if (p % 2 === 0) {
+          await new Promise(r => setTimeout(r, 0));
+        }
+      }
+
+      const avgChars = numPages > 0 ? totalChars / numPages : 0;
+      const isScanned = avgChars < 40;
+
+      // If scanned PDF, render lightweight JPEG page images so Vision fallback works offline without keeping huge PDFs in RAM
+      if (isScanned) {
+        const maxVisionPages = Math.min(numPages, 25);
+        for (let p = 1; p <= maxVisionPages; p++) {
+          const page = await pdfDoc.getPage(p);
+          const viewport = page.getViewport({ scale: 1.1 });
+          const canvas = document.createElement("canvas");
+          canvas.width = viewport.width;
+          canvas.height = viewport.height;
+          const ctx = canvas.getContext("2d");
+          await page.render({ canvasContext: ctx, viewport }).promise;
+          pages[p - 1].imageDataUrl = canvas.toDataURL("image/jpeg", 0.65);
+          if (p % 2 === 0) await new Promise(r => setTimeout(r, 0));
+        }
+      }
+
+      return { numPages, isScanned, pages };
+    }
+
+    async function handleSingleChapterUpload(event, chapterId) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const chMeta = ROSTER.find(c => c.id === chapterId);
+      showStatus(`Indexing ${file.name}...`, 0);
+      try {
+        const res = await extractPdfPagesNonBlocking(file, (pct, p, total) => {
+          showStatus(`Indexing ${chMeta.title}: page ${p}/${total}...`, pct);
+        });
+        await saveChapterToVault({
+          chapterId,
+          subject: chMeta.subject,
+          folderName: "",
+          fileName: file.name,
+          numPages: res.numPages,
+          isScanned: res.isScanned,
+          pages: res.pages
+        });
+        tickedChapters.add(chapterId);
+        renderChapterTable();
+        showStatus(`Indexed "${chMeta.title}" (${res.numPages} pages${res.isScanned ? " — Vision Fallback" : ""}).`);
+      } catch (err) {
+        showStatus("Could not read PDF file. Ensure it is a valid PDF.");
+      }
+      event.target.value = "";
+    }
+
+    async function readFirstTwoPagesSnippet(file) {
+      const buf = await file.arrayBuffer();
+      const pdfDoc = await pdfjsLib.getDocument({ data: buf }).promise;
+      let snippet = "";
+      const limit = Math.min(2, pdfDoc.numPages);
+      for (let p = 1; p <= limit; p++) {
+        const page = await pdfDoc.getPage(p);
+        const tc = await page.getTextContent();
+        snippet += " " + tc.items.map(i => i.str).join(" ");
+      }
+      return snippet.replace(/\s+/g, " ").trim().slice(0, 450);
+    }
+
+    function fuzzyMatchChapter(fileName, snippet) {
+      const haystack = (fileName + " " + snippet).toLowerCase();
+      let bestId = ROSTER.find(r => r.subject === activeSubject)?.id || ROSTER[0].id;
+      let bestScore = -1;
+
+      ROSTER.forEach(ch => {
+        const cleanTitle = ch.title.replace(/^ch\.\s*\d+:\s*|^pt\.\s*[iv]+\s*ch\.\s*\d+:\s*|^unit\s*\d+:\s*|^पाठ\s*\d+:\s*/i, "").toLowerCase();
+        const words = cleanTitle.split(/[\s—–\-\/\(\),?]+/).filter(w => w.length > 2);
+        let score = 0;
+        words.forEach(w => {
+          if (haystack.includes(w)) score += w.length;
+        });
+        if (ch.subject === activeSubject) score += 2;
+        if (score > bestScore) {
+          bestScore = score;
+          bestId = ch.id;
+        }
+      });
+      return bestId;
+    }
+
+    async function handleBatchFiles(event) {
+      const files = Array.from(event.target.files || []).filter(f => f.name.toLowerCase().endsWith(".pdf"));
+      if (!files.length) return;
+      showStatus(`Scanning Pages 1–2 of ${files.length} PDF(s) for chapter matching...`, 10);
+      pendingBatchMatches = [];
+
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i];
+        let snippet = "";
+        try {
+          snippet = await readFirstTwoPagesSnippet(f);
+        } catch (e) {
+          snippet = "(Scanned or unreadable text on Pages 1–2)";
+        }
+        const matchedId = fuzzyMatchChapter(f.name, snippet);
+        const folderName = f.webkitRelativePath ? f.webkitRelativePath.split("/")[0] : "";
+        pendingBatchMatches.push({ file: f, folderName, snippet, matchedId });
+        showStatus(`Matched ${i + 1}/${files.length}: ${f.name}`, Math.round(((i + 1) / files.length) * 100));
+        await new Promise(r => setTimeout(r, 0));
+      }
+
+      hideStatus();
+      openBatchMatchModal();
+      event.target.value = "";
+    }
+
+    function openBatchMatchModal() {
+      const body = document.getElementById("batchMatchBody");
+      body.innerHTML = pendingBatchMatches.map((item, idx) => {
+        const options = ROSTER.map(ch =>
+          `<option value="${ch.id}" ${ch.id === item.matchedId ? "selected" : ""}>[${ch.subject}] ${ch.title}</option>`
+        ).join("");
+        return `
+          <tr class="border-b border-[#D6D3D1]">
+            <td class="p-2 font-semibold">${item.file.name}</td>
+            <td class="p-2 text-[#525252]">${item.snippet.slice(0, 130) || "No text extracted"}...</td>
+            <td class="p-2">
+              <select onchange="pendingBatchMatches[${idx}].matchedId = this.value" class="border border-[#D6D3D1] rounded px-2 py-1 w-full bg-[#FFFFFF]">
+                ${options}
+              </select>
+            </td>
+          </tr>
+        `;
+      }).join("");
+      document.getElementById("batchMatchModal").classList.remove("hidden");
+    }
+
+    function closeBatchMatchModal() {
+      document.getElementById("batchMatchModal").classList.add("hidden");
+    }
+
+    async function confirmBatchIndexing() {
+      closeBatchMatchModal();
+      for (let i = 0; i < pendingBatchMatches.length; i++) {
+        const item = pendingBatchMatches[i];
+        const chMeta = ROSTER.find(c => c.id === item.matchedId);
+        showStatus(`Indexing (${i + 1}/${pendingBatchMatches.length}) ${item.file.name} → ${chMeta.title}...`, 0);
+        const res = await extractPdfPagesNonBlocking(item.file, pct => {
+          showStatus(`Indexing (${i + 1}/${pendingBatchMatches.length}) ${chMeta.title}: ${pct}%`, pct);
+        });
+        await saveChapterToVault({
+          chapterId: chMeta.id,
+          subject: chMeta.subject,
+          folderName: item.folderName,
+          fileName: item.file.name,
+          numPages: res.numPages,
+          isScanned: res.isScanned,
+          pages: res.pages
+        });
+        tickedChapters.add(chMeta.id);
+      }
+      renderChapterTable();
+      showStatus(`Successfully indexed ${pendingBatchMatches.length} chapter PDF(s) into IndexedDB.`);
+      pendingBatchMatches = [];
+    }
+
+    /* =========================================================================
+       7. GEMINI API CLIENT WITH SILENT FAILOVER & 30s ABORT TIMEOUT
+       ========================================================================= */
+    function openApiKeyModal() {
+      document.getElementById("apiKeyInput").value = localStorage.getItem("generator_gemini_key") || "";
+      document.getElementById("apiKeyModal").classList.remove("hidden");
+    }
+    function closeApiKeyModal() {
+      document.getElementById("apiKeyModal").classList.add("hidden");
+    }
+    function saveApiKey() {
+      const val = document.getElementById("apiKeyInput").value.trim();
+      if (val) {
+        localStorage.setItem("generator_gemini_key", val);
+        showStatus("Gemini API key saved locally in browser storage.");
+      }
+      closeApiKeyModal();
+    }
+
+    async function callGeminiJson(partsArray, statusLabel) {
+      const apiKey = localStorage.getItem("generator_gemini_key");
+      if (!apiKey) {
+        openApiKeyModal();
+        throw new Error("API_KEY_MISSING");
+      }
+
+      if (activeAbortController) activeAbortController.abort();
+      activeAbortController = new AbortController();
+
+      for (let i = 0; i < GEMINI_MODELS.length; i++) {
+        const model = GEMINI_MODELS[i];
+        const timeoutId = setTimeout(() => {
+          if (activeAbortController) activeAbortController.abort();
+        }, 30000);
+
+        try {
+          showStatus(statusLabel, null, true);
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: activeAbortController.signal,
+            body: JSON.stringify({
+              contents: [{ parts: partsArray }],
+              generationConfig: {
+                responseMimeType: "application/json",
+                temperature: 0.35
+              }
+            })
+          });
+          clearTimeout(timeoutId);
+          if (!res.ok) continue;
+          const data = await res.json();
+          const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!rawText) continue;
+          const parsed = JSON.parse(rawText);
+          activeAbortController = null;
+          return parsed;
+        } catch (err) {
+          clearTimeout(timeoutId);
+          if (err.name === "AbortError" && !activeAbortController) {
+            throw new Error("CANCELLED");
+          }
+          // Re-create controller for silent failover to next model if timed out
+          activeAbortController = new AbortController();
+        }
+      }
+      activeAbortController = null;
+      throw new Error("OFFLINE_OR_UNAVAILABLE");
+    }
+
+    /* =========================================================================
+       8. PART 1: QUESTION GENERATOR, BATCHING, EXAM WINDOW & 3-MIN TIMER
+       ========================================================================= */
+    function setGenMode(mode) {
+      genMode = mode;
+      markRefreshNeeded();
+      const bA = document.getElementById("mode1ABtn");
+      const bB = document.getElementById("mode1BBtn");
+      const fA = document.getElementById("mode1AForm");
+      const fB = document.getElementById("mode1BForm");
+      if (mode === "1A") {
+        bA.className = "px-3 py-1 rounded text-xs font-semibold bg-[#3B0707] text-[#FAF9F6]";
+        bB.className = "px-3 py-1 rounded text-xs font-semibold bg-[#FAF9F6] text-[#111111] border border-[#D6D3D1]";
+        fA.classList.remove("hidden");
+        fB.classList.add("hidden");
+      } else {
+        bB.className = "px-3 py-1 rounded text-xs font-semibold bg-[#3B0707] text-[#FAF9F6]";
+        bA.className = "px-3 py-1 rounded text-xs font-semibold bg-[#FAF9F6] text-[#111111] border border-[#D6D3D1]";
+        fB.classList.remove("hidden");
+        fA.classList.add("hidden");
+      }
+    }
+
+    function applyMarksPreset() {
+      const preset = document.getElementById("marksPreset").value;
+      if (preset === "custom") return;
+      const m = parseInt(preset, 10);
+      document.getElementById("totalMarksInput").value = m;
+      if (m === 80) {
+        document.getElementById("distMcq").value = 16;
+        document.getElementById("distAr").value = 4;
+        document.getElementById("distVsa").value = 6;
+        document.getElementById("distSa").value = 7;
+        document.getElementById("distLa").value = 3;
+        document.getElementById("distCase").value = 3;
+        document.getElementById("distNum").value = 0;
+      } else if (m === 40) {
+        document.getElementById("distMcq").value = 8;
+        document.getElementById("distAr").value = 2;
+        document.getElementById("distVsa").value = 3;
+        document.getElementById("distSa").value = 3;
+        document.getElementById("distLa").value = 1;
+        document.getElementById("distCase").value = 2;
+        document.getElementById("distNum").value = 0;
+      } else if (m === 30) {
+        document.getElementById("distMcq").value = 6;
+        document.getElementById("distAr").value = 2;
+        document.getElementById("distVsa").value = 3;
+        document.getElementById("distSa").value = 2;
+        document.getElementById("distLa").value = 1;
+        document.getElementById("distCase").value = 1;
+        document.getElementById("distNum").value = 0;
+      } else {
+        const mcqs = Math.round(m * 0.2);
+        const sa = Math.max(1, Math.round((m - mcqs) / 6));
+        const rem = Math.max(0, m - mcqs - sa * 3);
+        const vsa = Math.floor(rem / 2);
+        document.getElementById("distMcq").value = mcqs;
+        document.getElementById("distAr").value = 0;
+        document.getElementById("distVsa").value = vsa;
+        document.getElementById("distSa").value = sa;
+        document.getElementById("distLa").value = 0;
+        document.getElementById("distCase").value = 0;
+        document.getElementById("distNum").value = 0;
+      }
+      recalcDistAndTime();
+    }
+
+    function syncMarksFromDist() {
+      const total =
+        (+document.getElementById("distMcq").value || 0) * 1 +
+        (+document.getElementById("distAr").value || 0) * 1 +
+        (+document.getElementById("distVsa").value || 0) * 2 +
+        (+document.getElementById("distSa").value || 0) * 3 +
+        (+document.getElementById("distLa").value || 0) * 5 +
+        (+document.getElementById("distCase").value || 0) * 4 +
+        (+document.getElementById("distNum").value || 0) * 3;
+      document.getElementById("totalMarksInput").value = total;
+      recalcDistAndTime();
+    }
+
+    function recalcDistAndTime() {
+      const marks = parseInt(document.getElementById("totalMarksInput").value, 10) || 30;
+      const autoMins = Math.ceil((marks * 1.5) / 10) * 10;
+      document.getElementById("allottedMinutesInput").value = autoMins;
+      markRefreshNeeded();
+    }
+
+    function adjustExamMinutes(delta) {
+      const el = document.getElementById("allottedMinutesInput");
+      const next = Math.max(10, (parseInt(el.value, 10) || 30) + delta);
+      el.value = next;
+    }
+
+    function buildSourceContextForChapters(chapterIds, startPage = null, endPage = null) {
+      let contextText = "";
+      let selectedTitles = [];
+
+      chapterIds.forEach(cid => {
+        const chMeta = ROSTER.find(r => r.id === cid);
+        if (!chMeta) return;
+        selectedTitles.push(chMeta.title);
+        const indexed = chapterIndexMap[cid];
+        if (indexed && indexed.pages && indexed.pages.length) {
+          const filtered = indexed.pages.filter(p => {
+            if (startPage && p.pageNum < startPage) return false;
+            if (endPage && p.pageNum > endPage) return false;
+            return true;
+          });
+          // Cap snippet per chapter so payloads stay fast and zero-hang
+          const samplePages = filtered.slice(0, 14);
+          samplePages.forEach(p => {
+            if (p.text) {
+              contextText += `\n[${chMeta.title} | Page ${p.pageNum}]: ${p.text.slice(0, 1400)}`;
+            }
+          });
+        } else {
+          contextText += `\n[${chMeta.title} | NCERT Class 9 Syllabus Grounding]: Cover core NCERT concepts, definitions, formulas, and competency applications for ${chMeta.title}.`;
+        }
+      });
+
+      return { contextText: contextText.slice(0, 18000), selectedTitles };
+    }
+
+    function getAvoidStems(chapterIds) {
+      const stems = [];
+      chapterIds.forEach(cid => {
+        (dedupHistory[cid] || []).forEach(s => stems.push(s));
+      });
+      return stems.slice(0, 20);
+    }
+
+    async function generateExamPaper() {
+      markSynced();
+      solutionsUnlocked = false;
+      const difficulty = document.getElementById("difficultySelect").value;
+
+      if (genMode === "1B") {
+        const cid = document.getElementById("drillChapterSelect").value;
+        const startP = parseInt(document.getElementById("drillStartPage").value, 10) || 1;
+        const endP = parseInt(document.getElementById("drillEndPage").value, 10) || 5;
+        const count = Math.min(10, Math.max(1, parseInt(document.getElementById("drillCount").value, 10) || 5));
+        const qType = document.getElementById("drillType").value;
+        const marksPerQ = qType.includes("5M") ? 5 : qType.includes("4M") ? 4 : qType.includes("3M") ? 3 : qType.includes("2M") ? 2 : 1;
+        const totalMarks = count * marksPerQ;
+        const allottedMins = Math.ceil((totalMarks * 1.5) / 10) * 10;
+        const { contextText, selectedTitles } = buildSourceContextForChapters([cid], startP, endP);
+        const avoidList = getAvoidStems([cid]);
+
+        const prompt = `Create a CBSE Class 9 targeted drill of ${count} questions of type "${qType}" strictly grounded in pages ${startP}–${endP} of: ${selectedTitles.join(", ")}.
+Avoid repeating these recent question stems: ${JSON.stringify(avoidList)}.
+Return valid JSON matching this schema:
+{
+  "questions": [
+    {
+      "qNum": 1,
+      "section": "Targeted Drill",
+      "type": "${qType}",
+      "marks": ${marksPerQ},
+      "questionText": "Question stem (if Case-Based 4M, include 100-140 word passage + sub-questions)",
+      "options": ["A) ...", "B) ...", "C) ...", "D) ..."],
+      "solutionSteps": "Complete CBSE marking-scheme answer with **bold keywords** and GTFFSA steps for Physics/Maths numericals",
+      "citation": "[Chapter Title | Page X]"
+    }
+  ]
+}
+Note: "options" should be an array of 4 strings ONLY for MCQs or Assertion-Reasoning, otherwise empty array [].
+Source Textbook Excerpts:
+${contextText}`;
+
+        try {
+          const data = await callGeminiJson([{ text: prompt }], "Generating targeted page drill...");
+          const qs = (data.questions || []).map((q, idx) => ({ ...q, qNum: idx + 1, userAnswer: "", selfScore: null }));
+          currentExam = {
+            paperId: "paper_" + Date.now(),
+            title: `${activeSubject} — Targeted Drill (${selectedTitles[0]})`,
+            subtitle: `Pages ${startP}–${endP} | ${qType}`,
+            subject: activeSubject,
+            chapterIds: [cid],
+            totalMarks,
+            allottedMinutes: allottedMins,
+            questions: qs,
+            createdAt: Date.now()
+          };
+          await saveDedupStems([cid], qs.map(q => q.questionText.slice(0, 90)));
+          await savePaperToArchive(currentExam);
+          renderExamPaper();
+          hideStatus();
+        } catch (err) {
+          if (err.message !== "API_KEY_MISSING" && err.message !== "CANCELLED") {
+            showStatus("Offline or API unreachable. Check your internet connection or API key.");
+          }
+        }
+        return;
+      }
+
+      // MODE 1A: FULL CBSE PATTERN PAPER WITH ANTI-TRUNCATION BATCHING
+      const chapterIds = Array.from(tickedChapters).filter(id => ROSTER.find(r => r.id === id)?.subject === activeSubject);
+      if (!chapterIds.length) {
+        showStatus("Tick at least one chapter in the Shared Vault above before generating.");
+        return;
+      }
+
+      const dist = {
+        mcq: +document.getElementById("distMcq").value || 0,
+        ar: +document.getElementById("distAr").value || 0,
+        vsa: +document.getElementById("distVsa").value || 0,
+        sa: +document.getElementById("distSa").value || 0,
+        la: +document.getElementById("distLa").value || 0,
+        caseQ: +document.getElementById("distCase").value || 0,
+        numQ: +document.getElementById("distNum").value || 0
+      };
+      const totalMarks = parseInt(document.getElementById("totalMarksInput").value, 10) || 80;
+      const allottedMinutes = parseInt(document.getElementById("allottedMinutesInput").value, 10) || Math.ceil((totalMarks * 1.5) / 10) * 10;
+      const { contextText, selectedTitles } = buildSourceContextForChapters(chapterIds);
+      const avoidList = getAvoidStems(chapterIds);
+
+      // Build sequential batches (2 batches for <=50M, 3 batches for >50M)
+      const batches = [];
+      if (totalMarks <= 50) {
+        batches.push({
+          label: "Batch 1/2: Generating Sections A & B (MCQs, A-R, VSA)...",
+          spec: `Section A: ${dist.mcq} MCQs (1M each), ${dist.ar} Assertion-Reasoning (1M each). Section B: ${dist.vsa} VSA questions (2M each).`
+        });
+        batches.push({
+          label: "Batch 2/2: Generating Sections C, D & E (SA, LA, Case-Based)...",
+          spec: `Section C: ${dist.sa} SA questions (3M each) and ${dist.numQ} Numericals/Conceptual problems (3M each). Section D: ${dist.la} LA questions (5M each). Section E: ${dist.caseQ} Case-Based 4M passages (100-150 word passage + 3-4 sub-questions).`
+        });
+      } else {
+        batches.push({
+          label: "Batch 1/3: Generating Section A (MCQs & Assertion-Reasoning)...",
+          spec: `Section A: ${dist.mcq} MCQs (1M each) and ${dist.ar} Assertion-Reasoning questions (1M each).`
+        });
+        batches.push({
+          label: "Batch 2/3: Generating Sections B & C (VSA & SA)...",
+          spec: `Section B: ${dist.vsa} VSA questions (2M each). Section C: ${dist.sa} SA questions (3M each) and ${dist.numQ} Numericals/Conceptual problems (3M each).`
+        });
+        batches.push({
+          label: "Batch 3/3: Generating Sections D & E (LA & Case-Based)...",
+          spec: `Section D: ${dist.la} LA questions (5M each). Section E: ${dist.caseQ} Case-Based 4M passages (100-150 word extract + 3-4 sub-questions).`
+        });
+      }
+
+      let combinedQuestions = [];
+      try {
+        for (let b = 0; b < batches.length; b++) {
+          const batchPrompt = `You are a senior CBSE Class 9 Board Paper Setter for ${activeSubject}.
+Difficulty: ${difficulty}.
+Generate ONLY the following batch of questions strictly grounded in the provided NCERT chapters (${selectedTitles.join(", ")}):
+${batches[b].spec}
+Do NOT repeat these recent question stems: ${JSON.stringify(avoidList)}.
+Return valid JSON:
+{
+  "questions": [
+    {
+      "section": "Section A",
+      "type": "MCQ (1M)",
+      "marks": 1,
+      "questionText": "Full question text",
+      "options": ["A) ...", "B) ...", "C) ...", "D) ..."],
+      "solutionSteps": "Step-by-step CBSE marking scheme with **bold keywords** and GTFFSA steps for numericals",
+      "citation": "[Chapter Title | Page X]"
+    }
+  ]
+}
+Provide 4 options ONLY for MCQs and Assertion-Reasoning; use [] for subjective/case-based questions.
+NCERT Source Excerpts:
+${contextText}`;
+
+          const res = await callGeminiJson([{ text: batchPrompt }], batches[b].label);
+          if (res && Array.isArray(res.questions)) {
+            combinedQuestions = combinedQuestions.concat(res.questions);
+          }
+        }
+
+        const numbered = combinedQuestions.map((q, idx) => ({
+          ...q,
+          qNum: idx + 1,
+          userAnswer: "",
+          selfScore: null
+        }));
+
+        currentExam = {
+          paperId: "paper_" + Date.now(),
+          title: `CBSE Class IX ${activeSubject} Examination`,
+          subtitle: `Chapters: ${selectedTitles.join(" • ")}`,
+          subject: activeSubject,
+          chapterIds,
+          totalMarks,
+          allottedMinutes,
+          questions: numbered,
+          createdAt: Date.now()
+        };
+
+        await saveDedupStems(chapterIds, numbered.map(q => q.questionText.slice(0, 90)));
+        await savePaperToArchive(currentExam);
+        renderExamPaper();
+        hideStatus();
+      } catch (err) {
+        if (err.message !== "API_KEY_MISSING" && err.message !== "CANCELLED") {
+          showStatus("Offline or API unreachable. Check your connection or API key.");
+        }
+      }
+    }
+
+    function renderExamPaper() {
+      if (!currentExam) return;
+      document.getElementById("examWorkspace").classList.remove("hidden");
+      document.getElementById("diagnosticSection").classList.add("hidden");
+      document.getElementById("paperTitle").textContent = currentExam.title;
+      document.getElementById("paperSubtitle").textContent = currentExam.subtitle;
+      document.getElementById("paperTimeDisplay").textContent = `${currentExam.allottedMinutes} Minutes`;
+      document.getElementById("paperMarksDisplay").textContent = `${currentExam.totalMarks}`;
+
+      const unlockBtn = document.getElementById("unlockSolutionsBtn");
+      unlockBtn.textContent = solutionsUnlocked ? "Solutions Unlocked" : "Unlock Solutions & Marking Scheme";
+
+      const area = document.getElementById("questionsRenderArea");
+      let lastSection = "";
+
+      area.innerHTML = currentExam.questions.map((q, idx) => {
+        let secHeader = "";
+        if (q.section && q.section !== lastSection) {
+          lastSection = q.section;
+          secHeader = `<div class="border-y border-black py-1.5 px-2 font-bold uppercase text-xs tracking-wider mt-6 mb-3">${q.section}</div>`;
+        }
+
+        const hasOptions = Array.isArray(q.options) && q.options.length === 4;
+        const optionsHtml = hasOptions
+          ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pl-5 pt-2 text-sm">
+              ${q.options.map(opt => {
+                const chosen = q.userAnswer === opt;
+                return `<button type="button" onclick="selectMcqOption(${idx}, '${opt.replace(/'/g, "\\'")}')" class="no-print-border text-left px-2.5 py-1 rounded border ${chosen ? "border-black font-bold bg-[#FAF9F6]" : "border-gray-300"}">${opt}</button>`;
+              }).join("")}
+            </div>`
+          : `<div class="no-print pl-5 pt-2">
+              <textarea rows="2" onchange="updateTypedAnswer(${idx}, this.value)" placeholder="Optional: Type your answer here for CBSE AI step-wise grading..." class="w-full border border-gray-300 rounded p-2 text-xs font-sans bg-white text-black">${q.userAnswer || ""}</textarea>
+            </div>`;
+
+        const solutionBlock = solutionsUnlocked
+          ? `<div class="solution-box mt-3 ml-5 p-3 border-l-2 border-black bg-[#FAF9F6] text-xs font-sans space-y-1.5">
+              <div class="font-bold uppercase tracking-wide">CBSE Marking Scheme &amp; Solution ${q.citation ? `— ${q.citation}` : ""}</div>
+              <div class="whitespace-pre-line leading-relaxed">${formatBoldMarkdown(q.solutionSteps || "")}</div>
+              <div class="no-print pt-2 flex flex-wrap items-center gap-3 border-t border-gray-300">
+                <label class="font-semibold">Self-Awarded Marks (0 to ${q.marks}):
+                  <input type="number" step="0.5" min="0" max="${q.marks}" value="${q.selfScore !== null ? q.selfScore : ""}" onchange="setQuestionScore(${idx}, this.value)" class="ml-1 w-16 border border-black rounded px-1.5 py-0.5 text-xs bg-white" />
+                </label>
+                ${q.aiFeedback ? `<span class="text-[#3B0707] font-medium">AI Rubric Note: ${q.aiFeedback}</span>` : ""}
+              </div>
+            </div>`
+          : "";
+
+        return `
+          ${secHeader}
+          <div class="space-y-1">
+            <div class="flex justify-between items-start gap-4">
+              <div class="text-sm whitespace-pre-line"><strong>Q${q.qNum}.</strong> ${q.questionText}</div>
+              <div class="text-xs font-bold whitespace-nowrap">[${q.marks}M]</div>
+            </div>
+            ${optionsHtml}
+            ${solutionBlock}
+          </div>
+        `;
+      }).join("");
+
+      startExamTimer(currentExam.allottedMinutes);
+    }
+
+    function formatBoldMarkdown(text) {
+      return text.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
+    }
+
+    function selectMcqOption(idx, opt) {
+      if (!currentExam) return;
+      currentExam.questions[idx].userAnswer = opt;
+      renderExamPaper();
+    }
+
+    function updateTypedAnswer(idx, val) {
+      if (!currentExam) return;
+      currentExam.questions[idx].userAnswer = val;
+    }
+
+    function setQuestionScore(idx, val) {
+      if (!currentExam) return;
+      const num = parseFloat(val);
+      currentExam.questions[idx].selfScore = isNaN(num) ? null : Math.min(currentExam.questions[idx].marks, Math.max(0, num));
+      updateDiagnosticReport();
+    }
+
+    /* =========================================================================
+       9. NON-BLINKING 3-MINUTE TIMER PILL & FULL-SCREEN / PRINT CONTROLS
+       ========================================================================= */
+    function startExamTimer(minutes) {
+      if (timerInterval) clearInterval(timerInterval);
+      timerRemainingSec = minutes * 60;
+      const pill = document.getElementById("examTimerPill");
+      pill.classList.remove("hidden");
+      pill.textContent = `${minutes} min left`;
+
+      let lastDisplayedBucket = Math.ceil(minutes / 3);
+
+      timerInterval = setInterval(() => {
+        if (timerRemainingSec <= 0) {
+          clearInterval(timerInterval);
+          pill.textContent = "0 min left";
+          return;
+        }
+        timerRemainingSec -= 1;
+        const minsLeft = Math.ceil(timerRemainingSec / 60);
+        if (minsLeft < 3) {
+          pill.textContent = `${minsLeft} min left`;
+        } else {
+          const currentBucket = Math.ceil(minsLeft / 3);
+          if (currentBucket !== lastDisplayedBucket) {
+            lastDisplayedBucket = currentBucket;
+            pill.textContent = `${currentBucket * 3} min left`;
+          }
+        }
+      }, 1000);
+    }
+
+    function toggleFullScreenExam() {
+      const box = document.getElementById("examPaperContainer");
+      const exitWrap = document.getElementById("exitFullScreenWrap");
+      const isFull = box.classList.contains("exam-fullscreen");
+      if (!isFull) {
+        box.classList.add("exam-fullscreen");
+        exitWrap.classList.remove("hidden");
+        exitWrap.classList.add("flex");
+        if (document.documentElement.requestFullscreen) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        }
+      } else {
+        box.classList.remove("exam-fullscreen");
+        exitWrap.classList.add("hidden");
+        exitWrap.classList.remove("flex");
+        if (document.fullscreenElement && document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        }
+      }
+    }
+
+    function printQuestionPaperOnly() {
+      const wasUnlocked = solutionsUnlocked;
+      if (wasUnlocked) {
+        solutionsUnlocked = false;
+        renderExamPaper();
+      }
+      window.print();
+      if (wasUnlocked) {
+        solutionsUnlocked = true;
+        renderExamPaper();
+      }
+    }
+
+    /* =========================================================================
+       10. SUPERVISOR PASSWORD GATE (1920) & DUAL ASSESSMENT / AI GRADING
+       ========================================================================= */
+    function requestUnlock(action) {
+      if (action === "solutions" && solutionsUnlocked) {
+        updateDiagnosticReport();
+        return;
+      }
+      if (action === "printSolutions" && solutionsUnlocked) {
+        window.print();
+        return;
+      }
+      if (action === "solver" && solverUnlocked) {
+        renderSolverSolutions();
+        return;
+      }
+      pendingUnlockAction = action;
+      document.getElementById("supervisorPwdInput").value = "";
+      document.getElementById("pwdErrorMsg").classList.add("hidden");
+      document.getElementById("passwordModal").classList.remove("hidden");
+      document.getElementById("supervisorPwdInput").focus();
+    }
+
+    function closePasswordModal() {
+      document.getElementById("passwordModal").classList.add("hidden");
+    }
+
+    async function verifySupervisorPwd() {
+      const entered = document.getElementById("supervisorPwdInput").value.trim();
+      if (entered !== "1920") {
+        document.getElementById("pwdErrorMsg").classList.remove("hidden");
+        return;
+      }
+      closePasswordModal();
+
+      if (pendingUnlockAction === "solutions" || pendingUnlockAction === "submitAndGrade") {
+        solutionsUnlocked = true;
+        await gradeTypedAnswersWithAiIfPresent();
+        renderExamPaper();
+        updateDiagnosticReport();
+      } else if (pendingUnlockAction === "printSolutions") {
+        solutionsUnlocked = true;
+        renderExamPaper();
+        setTimeout(() => window.print(), 100);
+      } else if (pendingUnlockAction === "solver") {
+        solverUnlocked = true;
+        renderSolverSolutions();
+      }
+    }
+
+    function submitAndScoreExam() {
+      if (!currentExam) return;
+      requestUnlock("submitAndGrade");
+    }
+
+    async function gradeTypedAnswersWithAiIfPresent() {
+      if (!currentExam) return;
+      const answered = currentExam.questions.filter(q => q.userAnswer && q.userAnswer.trim().length > 0);
+      if (!answered.length) return;
+
+      const payload = answered.map(q => ({
+        qNum: q.qNum,
+        maxMarks: q.marks,
+        question: q.questionText,
+        markingScheme: q.solutionSteps,
+        studentAnswer: q.userAnswer
+      }));
+
+      const prompt = `Grade each CBSE Class 9 student answer strictly against the provided CBSE marking scheme. Award step-wise marks (0 to maxMarks) and list any missed keywords, SI units, or GTFFSA steps.
+Return JSON:
+{
+  "grades": [
+    { "qNum": 1, "awarded": 2.5, "feedback": "Concise note on value points earned or missed" }
+  ]
+}
+Submissions:
+${JSON.stringify(payload)}`;
+
+      try {
+        const res = await callGeminiJson([{ text: prompt }], "Grading typed answers against CBSE rubric...");
+        if (res && Array.isArray(res.grades)) {
+          res.grades.forEach(g => {
+            const q = currentExam.questions.find(item => item.qNum === g.qNum);
+            if (q) {
+              q.selfScore = g.awarded;
+              q.aiFeedback = g.feedback;
+            }
+          });
+        }
+        hideStatus();
+      } catch (e) {
+        showStatus("Solutions unlocked. Enter self-awarded marks manually if offline.");
+      }
+    }
+
+    function updateDiagnosticReport() {
+      if (!currentExam || !solutionsUnlocked) return;
+      const diagSec = document.getElementById("diagnosticSection");
+      diagSec.classList.remove("hidden");
+
+      let earned = 0;
+      let max = currentExam.totalMarks;
+      const weakQuestions = [];
+
+      currentExam.questions.forEach(q => {
+        const sc = q.selfScore !== null ? q.selfScore : 0;
+        earned += sc;
+        if (q.selfScore !== null && q.selfScore < q.marks * 0.7) {
+          weakQuestions.push(q);
+        }
+      });
+
+      const pct = max > 0 ? Math.round((earned / max) * 100) : 0;
+      document.getElementById("scoreSummaryBadge").textContent = `Score: ${earned} / ${max} (${pct}%)`;
+
+      const missedList = weakQuestions.length
+        ? weakQuestions.map(q => `• <strong>Q${q.qNum} (${q.type} — ${q.citation || currentExam.subject}):</strong> ${q.aiFeedback || "Review NCERT keywords, steps, and marking points."}`).join("<br/>")
+        : "All scored questions met target mastery. Review marking scheme bold keywords for full board precision.";
+
+      document.getElementById("diagnosticBody").innerHTML = `
+        <div><strong>What Was Missed:</strong><br/>${missedList}</div>
+        <div><strong>How to Improve (CBSE Presentation):</strong> Underline key NCERT technical terms, write point-wise answers matching mark weightage, and always show <strong>GTFFSA</strong> (Given, To Find, Figure, Formula, Substitution, Answer with SI units) in numericals.</div>
+      `;
+
+      const isStem = ["Science", "Mathematics", "AI"].includes(currentExam.subject);
+      const routingMessage = isStem
+        ? `Revise these weak concepts first in <strong>Axiom</strong> (STEM &amp; GTFFSA Study App) before re-testing.`
+        : `Revise these weak chapters first in <strong>Meridian</strong> (Humanities &amp; Languages Study App) before re-testing.`;
+
+      document.getElementById("appRoutingBox").innerHTML = `<div>${routingMessage}</div>`;
+    }
+
+    function copyWeakTopicNote() {
+      if (!currentExam) return;
+      const weak = currentExam.questions.filter(q => q.selfScore !== null && q.selfScore < q.marks * 0.7);
+      const targetQs = weak.length ? weak : currentExam.questions.slice(0, 3);
+      const lines = targetQs.map(q => `- ${q.citation || currentExam.chapterIds.join(", ")} | ${q.type}: ${q.questionText.slice(0, 90)}...`);
+      const note = `CBSE Class 9 Weak-Topic Focus Note (${currentExam.subject})\nChapters: ${currentExam.chapterIds.join(", ")}\n${lines.join("\n")}`;
+      navigator.clipboard.writeText(note).then(() => {
+        showStatus("Copied Weak-Topic Focus Note to clipboard for Axiom / Meridian.");
+      });
+    }
+
+    async function generateRemedialWorksheet() {
+      if (!currentExam) return;
+      const weak = currentExam.questions.filter(q => q.selfScore !== null && q.selfScore < q.marks * 0.7);
+      const focusQs = weak.length ? weak : currentExam.questions.slice(0, 4);
+      const { contextText } = buildSourceContextForChapters(currentExam.chapterIds);
+
+      const prompt = `Create a targeted CBSE Class 9 Remedial Practice Worksheet (5 fresh questions) specifically addressing the exact topics and question types missed below:
+${JSON.stringify(focusQs.map(q => ({ type: q.type, marks: q.marks, topic: q.questionText.slice(0, 120), citation: q.citation })))}
+Return valid JSON:
+{
+  "questions": [
+    {
+      "qNum": 1,
+      "section": "Remedial Practice",
+      "type": "SA (3M)",
+      "marks": 3,
+      "questionText": "Fresh remedial question",
+      "options": [],
+      "solutionSteps": "Step-by-step CBSE solution with **bold keywords** and GTFFSA steps",
+      "citation": "[Chapter | Page X]"
+    }
+  ]
+}
+NCERT Reference Text:
+${contextText}`;
+
+      try {
+        const res = await callGeminiJson([{ text: prompt }], "Building targeted remedial practice worksheet...");
+        const qs = (res.questions || []).map((q, i) => ({ ...q, qNum: i + 1, userAnswer: "", selfScore: null }));
+        const totalMarks = qs.reduce((s, q) => s + (q.marks || 2), 0);
+        solutionsUnlocked = false;
+        currentExam = {
+          paperId: "remedial_" + Date.now(),
+          title: `Targeted Remedial Practice Sheet — ${currentExam.subject}`,
+          subtitle: `Focused Remediation on Missed Concepts`,
+          subject: currentExam.subject,
+          chapterIds: currentExam.chapterIds,
+          totalMarks,
+          allottedMinutes: Math.ceil((totalMarks * 1.5) / 10) * 10,
+          questions: qs,
+          createdAt: Date.now()
+        };
+        await savePaperToArchive(currentExam);
+        renderExamPaper();
+        hideStatus();
+      } catch (e) {
+        if (e.message !== "API_KEY_MISSING" && e.message !== "CANCELLED") {
+          showStatus("Could not generate remedial worksheet while offline.");
+        }
+      }
+    }
+
+    function renderSavedPapers() {
+      const box = document.getElementById("savedPapersList");
+      if (!savedPapers.length) {
+        box.textContent = "No saved papers yet.";
+        return;
+      }
+      box.innerHTML = savedPapers.map(p => `
+        <div class="flex flex-wrap items-center justify-between gap-2 py-1.5 border-b border-[#D6D3D1]">
+          <div>
+            <span class="font-semibold text-[#111111]">${p.title}</span>
+            <span class="text-[#525252] ml-2">(${p.totalMarks}M • ${p.questions.length} Qs)</span>
+          </div>
+          <button onclick="loadSavedPaper('${p.paperId}')" class="px-2.5 py-1 rounded border border-[#D6D3D1] bg-[#FAF9F6] text-[#111111]">Open Paper</button>
+        </div>
+      `).join("");
+    }
+
+    function loadSavedPaper(paperId) {
+      const found = savedPapers.find(p => p.paperId === paperId);
+      if (!found) return;
+      solutionsUnlocked = false;
+      currentExam = JSON.parse(JSON.stringify(found));
+      renderExamPaper();
+    }
+
+    /* =========================================================================
+       11. PART 2: THE GROUNDED SOLVER (PHOTO / CAMERA / PDF + LOCAL RETRIEVAL)
+       ========================================================================= */
+    function renderSolverQuestionsList() {
+      const wrap = document.getElementById("solverQuestionsList");
+      wrap.innerHTML = solverQuestions.map((q, idx) => `
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-bold w-8">Q${idx + 1}.</span>
+          <input type="text" value="${q.text.replace(/"/g, "&quot;")}" onchange="solverQuestions[${idx}].text = this.value" placeholder="Enter or edit question text..." class="flex-1 border border-[#D6D3D1] rounded px-2.5 py-1.5 text-xs bg-[#FFFFFF]" />
+          <input type="number" value="${q.marks}" min="1" max="10" onchange="solverQuestions[${idx}].marks = parseInt(this.value,10)||2" class="w-14 border border-[#D6D3D1] rounded px-2 py-1.5 text-xs text-center bg-[#FFFFFF]" title="Marks" />
+          <button onclick="removeSolverQuestion(${idx})" class="px-2 py-1 text-xs text-[#525252] border border-[#D6D3D1] rounded">✕</button>
+        </div>
+      `).join("");
+    }
+
+    function addBlankSolverQuestion() {
+      solverQuestions.push({ id: Date.now(), text: "", marks: 3 });
+      renderSolverQuestionsList();
+    }
+
+    function removeSolverQuestion(idx) {
+      solverQuestions.splice(idx, 1);
+      if (!solverQuestions.length) addBlankSolverQuestion();
+      else renderSolverQuestionsList();
+    }
+
+    async function handleSolverUpload(event, kind) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+      markRefreshNeeded();
+
+      try {
+        if (kind === "pdf") {
+          showStatus("Extracting text from uploaded question paper PDF...");
+          const res = await extractPdfPagesNonBlocking(files[0]);
+          const fullText = res.pages.map(p => p.text).join("\n");
+          const extractPrompt = `Extract every numbered question and its mark weightage from this question paper text into a clean JSON list.
+Return JSON: { "questions": [ { "text": "Question stem", "marks": 3 } ] }
+Text:
+${fullText.slice(0, 12000)}`;
+          const data = await callGeminiJson([{ text: extractPrompt }], "Structuring extracted PDF questions...");
+          if (data && Array.isArray(data.questions) && data.questions.length) {
+            solverQuestions = data.questions.map((q, i) => ({ id: i + 1, text: q.text, marks: q.marks || 2 }));
+            renderSolverQuestionsList();
+          }
+          hideStatus();
+        } else {
+          // Image(s) / Camera capture -> Vision OCR extraction
+          const parts = [{ text: "Extract all numbered questions and their marks from these question paper image(s). Return JSON: { \"questions\": [ { \"text\": \"Question stem\", \"marks\": 3 } ] }" }];
+          for (const f of files) {
+            const b64 = await fileToBase64Inline(f);
+            parts.push({ inlineData: { mimeType: f.type || "image/jpeg", data: b64 } });
+          }
+          const data = await callGeminiJson(parts, "Reading question paper image(s)...");
+          if (data && Array.isArray(data.questions) && data.questions.length) {
+            solverQuestions = data.questions.map((q, i) => ({ id: i + 1, text: q.text, marks: q.marks || 2 }));
+            renderSolverQuestionsList();
+          }
+          hideStatus();
+        }
+      } catch (e) {
+        if (e.message !== "API_KEY_MISSING" && e.message !== "CANCELLED") {
+          showStatus("Could not extract questions automatically. You can type or paste them directly below.");
+        }
+      }
+      event.target.value = "";
+    }
+
+    function fileToBase64Inline(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(",")[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function retrieveTopMatchingPages(questionText, chapterIds) {
+      const keywords = questionText.toLowerCase().split(/[\s,?.!;:()\-]+/).filter(w => w.length > 3);
+      const scoredPages = [];
+
+      chapterIds.forEach(cid => {
+        const chMeta = ROSTER.find(r => r.id === cid);
+        const indexed = chapterIndexMap[cid];
+        if (!chMeta || !indexed || !indexed.pages) return;
+
+        indexed.pages.forEach(p => {
+          if (indexed.isScanned) {
+            scoredPages.push({ chapterTitle: chMeta.title, pageNum: p.pageNum, isScanned: true, imageDataUrl: p.imageDataUrl, score: 1 });
+          } else {
+            const lower = (p.text || "").toLowerCase();
+            let score = 0;
+            keywords.forEach(kw => {
+              if (lower.includes(kw)) score += 2;
+            });
+            if (score > 0) {
+              scoredPages.push({ chapterTitle: chMeta.title, pageNum: p.pageNum, isScanned: false, text: p.text, score });
+            }
+          }
+        });
+      });
+
+      scoredPages.sort((a, b) => b.score - a.score);
+      return scoredPages.slice(0, 4);
+    }
+
+    async function solveGroundedQuestions() {
+      markSynced();
+      const validQs = solverQuestions.filter(q => q.text && q.text.trim().length > 0);
+      if (!validQs.length) {
+        showStatus("Add or upload at least one question before solving.");
+        return;
+      }
+
+      const chapterIds = Array.from(tickedChapters).filter(id => ROSTER.find(r => r.id === id)?.subject === activeSubject);
+      if (!chapterIds.length) {
+        showStatus("Step 1: Tick at least one chapter in the Shared Vault above.");
+        return;
+      }
+
+      const lockRequired = document.getElementById("solverLockToggle").checked;
+      solverUnlocked = !lockRequired;
+
+      const results = [];
+      try {
+        for (let i = 0; i < validQs.length; i++) {
+          const q = validQs[i];
+          const topPages = retrieveTopMatchingPages(q.text, chapterIds);
+
+          const parts = [];
+          let textContext = "";
+          topPages.forEach(tp => {
+            if (tp.isScanned && tp.imageDataUrl) {
+              parts.push({ inlineData: { mimeType: "image/jpeg", data: tp.imageDataUrl.split(",")[1] } });
+              textContext += `\n[Scanned Page Image attached: ${tp.chapterTitle} | Page ${tp.pageNum}]`;
+            } else if (tp.text) {
+              textContext += `\n[${tp.chapterTitle} | Page ${tp.pageNum}]: ${tp.text.slice(0, 1800)}`;
+            }
+          });
+
+          const solvePrompt = `Solve the following CBSE Class 9 question (${q.marks} Marks) STRICTLY using ONLY the provided textbook pages below.
+If the answer is not present in the provided pages, output exactly: "Not found in selected chapters."
+Otherwise write a complete CBSE marking-scheme answer with **bold keywords**, GTFFSA steps for numericals, and exact [Chapter | Page X] citations.
+Return JSON: { "answer": "Complete grounded solution or Not found in selected chapters.", "citation": "[Chapter | Page X]" }
+
+Question (Q${i + 1}, ${q.marks}M): ${q.text}
+Retrieved Textbook Pages:
+${textContext || "No matching pages found in ticked chapters."}`;
+
+          parts.unshift({ text: solvePrompt });
+          const res = await callGeminiJson(parts, `Solving Q${i + 1}/${validQs.length} strictly from selected chapters...`);
+          results.push({
+            qNum: i + 1,
+            marks: q.marks,
+            questionText: q.text,
+            answer: res?.answer || "Not found in selected chapters.",
+            citation: res?.citation || ""
+          });
+        }
+
+        solverSolutionsData = results;
+        renderSolverSolutions();
+        hideStatus();
+      } catch (e) {
+        if (e.message !== "API_KEY_MISSING" && e.message !== "CANCELLED") {
+          showStatus("Offline or API unreachable. Check your connection or API key.");
+        }
+      }
+    }
+
+    function renderSolverSolutions() {
+      if (!solverSolutionsData) return;
+      document.getElementById("solverOutputWrap").classList.remove("hidden");
+      const unlockBtn = document.getElementById("solverUnlockBtn");
+      unlockBtn.textContent = solverUnlocked ? "Solutions Unlocked" : "Unlock Grounded Solutions";
+
+      const sheet = document.getElementById("solverSolutionsSheet");
+      sheet.innerHTML = `
+        <div class="border-b-2 border-black pb-3">
+          <h3 class="text-lg font-bold">Grounded CBSE Solutions — ${activeSubject}</h3>
+          <p class="text-xs">Answered strictly from ticked NCERT chapters in IndexedDB Vault.</p>
+        </div>
+        ${solverSolutionsData.map(item => `
+          <div class="border-b border-gray-300 pb-4 space-y-2">
+            <div class="flex justify-between font-bold text-sm">
+              <span>Q${item.qNum}. ${item.questionText}</span>
+              <span>[${item.marks}M]</span>
+            </div>
+            ${solverUnlocked
+              ? `<div class="p-3 bg-[#FAF9F6] border-l-2 border-black text-xs font-sans whitespace-pre-line leading-relaxed">
+                  ${formatBoldMarkdown(item.answer)}
+                  ${item.citation ? `<div class="mt-1.5 font-semibold text-[#3B0707]">Source: ${item.citation}</div>` : ""}
+                </div>`
+              : `<div class="p-3 bg-[#FAF9F6] border border-gray-300 text-xs font-sans text-[#525252]">
+                  Solution locked. Click "Unlock Grounded Solutions" and enter Supervisor Password to view.
+                </div>`
+            }
+          </div>
+        `).join("")}
+      `;
+    }
+
+    function printSolverSolutions() {
+      if (!solverUnlocked) {
+        requestUnlock("solver");
+        return;
+      }
+      window.print();
+    }
+
+    /* =========================================================================
+       12. OFFLINE JSON VAULT EXPORT / IMPORT
+       ========================================================================= */
+    function exportVault() {
+      const backup = {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        chapters: chapterIndexMap,
+        papers: savedPapers,
+        dedup: dedupHistory
+      };
+      const blob = new Blob([JSON.stringify(backup)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `TheGenerator_Vault_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      showStatus("Exported offline IndexedDB vault (.json) for cross-device sync.");
+    }
+
+    async function importVault(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        if (data.chapters) {
+          for (const cid of Object.keys(data.chapters)) {
+            await saveChapterToVault(data.chapters[cid]);
+          }
+        }
+        if (Array.isArray(data.papers)) {
+          for (const p of data.papers) {
+            await savePaperToArchive(p);
+          }
+        }
+        if (data.dedup) {
+          for (const cid of Object.keys(data.dedup)) {
+            await saveDedupStems([cid], data.dedup[cid]);
+          }
+        }
+        showStatus("Imported offline vault (.json) into IndexedDB.");
+      } catch (e) {
+        showStatus("Invalid vault backup JSON file.");
+      }
+      event.target.value = "";
+    }
+
+    /* =========================================================================
+       13. SYNCHRONOUS STARTUP RENDER BEFORE OPENING INDEXEDDB
+       ========================================================================= */
+    initBrandAndPwa();
+    renderSubjectTabs();
+    renderChapterTable();
+    populateDrillChapterDropdown();
+    renderSolverQuestionsList();
+    openDatabase().then(loadAllFromVault).catch(() => {
+      document.getElementById("vaultSummary").textContent = "IndexedDB Vault: Local memory mode";
+    });
+  </script>
+</body>
+</html>
