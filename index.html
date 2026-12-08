@@ -38,7 +38,7 @@
 "use strict";
 
 /* ============================================================================
-   1. HIGH-DEFINITION IRON-MAN SVG EMBLEM, DYNAMIC MANIFEST & SERVICE WORKER
+1. HIGH-DEFINITION IRON-MAN SVG EMBLEM, DYNAMIC MANIFEST & SERVICE WORKER
    ============================================================================ */
 const IRON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" shape-rendering="geometricPrecision">
   <rect x="8" y="8" width="240" height="240" rx="44" fill="#5C0A0A" stroke="#D97706" stroke-width="8"/>
@@ -119,12 +119,22 @@ const IRON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" 
   }
 })();
 
+const PDFJS_CDN = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174";
 if (window.pdfjsLib) {
-  pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  pdfjsLib.GlobalWorkerOptions.workerSrc = `${PDFJS_CDN}/pdf.worker.min.js`;
+}
+
+function loadPdfDocument(arrayBuffer) {
+  return pdfjsLib.getDocument({
+    data: arrayBuffer.slice(0),
+    cMapUrl: `${PDFJS_CDN}/cmaps/`,
+    cMapPacked: true,
+    standardFontDataUrl: `${PDFJS_CDN}/standard_fonts/`
+  }).promise;
 }
 
 /* ============================================================================
-   2. EXACT CLASS 9 NCF-SE ROSTER (DOUBLE-QUOTED STRINGS FOR HINDI TITLES)
+2. EXACT CLASS 9 NCF-SE ROSTER (DOUBLE-QUOTED STRINGS FOR HINDI TITLES)
    ============================================================================ */
 const ROSTER = {
   "Science": {
@@ -275,7 +285,7 @@ function findChapterMeta(chapterId) {
 }
 
 /* ============================================================================
-   3. INDEXEDDB STORAGE LAYER (chapters, pdf_blobs, papers, solved, stems)
+3. INDEXEDDB STORAGE LAYER (chapters, pdf_blobs, papers, solved, stems)
    ============================================================================ */
 const DB_NAME = "TheGeneratorCBSE9DB";
 const DB_VER = 1;
@@ -339,20 +349,18 @@ async function dbDelete(storeName, key) {
 }
 
 /* ============================================================================
-   4. APPLICATION STATE
+4. APPLICATION STATE
    ============================================================================ */
 const state = {
-  activePart: 1, // 1 = Question Generator & Simulator, 2 = Grounded Solver
+  activePart: 1,
   subject: "Science",
   selectedChapters: ["PHY-01"],
-  indexedMap: {}, // chapterId -> { chapterId, subject, folderName, fileName, numPages, isScanned, pages }
+  indexedMap: {},
   savedPapers: [],
   savedSolved: [],
 
-  // Refresh Indicator
   refreshNeeded: false,
 
-  // Modals & Overlays
   showKeyModal: false,
   apiKeyInput: localStorage.getItem("generator_gemini_key") || "",
   statusNotice: "",
@@ -360,12 +368,10 @@ const state = {
   busyProgress: 0,
   abortCtrl: null,
 
-  // Folder Upload Verification Gate
-  verifyModal: null, // [{ file, fileName, preview, matchedChapterId, include }]
+  verifyModal: null,
   singleTargetChapterId: null,
 
-  // Part 1 Config
-  genMode: "1A", // "1A" Full Paper | "1B" Targeted Drill
+  genMode: "1A",
   totalMarks: 80,
   drillChapterId: "PHY-01",
   drillStartPage: 1,
@@ -373,7 +379,6 @@ const state = {
   drillCount: 5,
   drillType: "MCQs",
 
-  // Part 1 Active Exam Paper
   activePaper: null,
   examDurationMin: 120,
   examRemainingSec: 120 * 60,
@@ -383,26 +388,22 @@ const state = {
   examPageNum: 1,
   examTotalPages: 1,
 
-  // Supervisor Lock (1920)
   solutionsUnlocked: false,
-  passwordModal: null, // { purpose: "unlock" | "selfScore" | "pdfSolutions" | "archive" | "solverLock", onSuccess: fn }
+  passwordModal: null,
   passwordInput: "",
   passwordError: "",
 
-  // Crop Adjust Modal
-  cropModal: null, // { qIndex, chapterId, pageNum, ymin, xmin, ymax, xmax, previewUrl }
-  cropCache: {}, // key -> dataUrl
+  cropModal: null,
+  cropCache: {},
 
-  // Assessment & Remedial
   assessmentMode: false,
   selfScores: {},
   typedAnswers: {},
   diagnosticReport: null,
 
-  // Part 2 Solver State
   solverChapters: ["GEO-04"],
   solverFiles: [],
-  extractedQuestions: [], // [{ qNum, text, marks }]
+  extractedQuestions: [],
   activeSolvedPaper: null,
   solverFullScreen: false,
   solverLocked: false,
@@ -430,7 +431,7 @@ function handleRefreshAction() {
 }
 
 /* ============================================================================
-   5. GEMINI API CLIENT WITH SILENT FAILOVER & ABORT CONTROLLER
+5. GEMINI API CLIENT WITH SILENT FAILOVER & ABORT CONTROLLER
    ============================================================================ */
 const FAILOVER_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash"];
 
@@ -502,7 +503,7 @@ function cancelBusyTask() {
 }
 
 /* ============================================================================
-   6. ZERO-HANG LARGE-PDF INDEXER, SIMILARITY MATCHER & PAGE RENDERER
+6. ZERO-HANG LARGE-PDF INDEXER, SIMILARITY MATCHER & PAGE RENDERER
    ============================================================================ */
 function computeTitleSimilarity(text, ch) {
   const norm = (s) => s.toLowerCase().replace(/[^a-z0-9\u0900-\u097f\s]/g, " ").split(/\s+/).filter(w => w.length > 2);
@@ -522,57 +523,60 @@ async function scanInitialPagesForVerification(files) {
   const subjectChapters = getAllChaptersForSubject(state.subject);
   const results = [];
 
-  for (let i = 0; i < files.length; i++) {
-    const file = files[i];
-    if (!file.name.toLowerCase().endsWith(".pdf")) continue;
-    try {
-      const buf = await file.arrayBuffer();
-      const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
-      let previewText = "";
-      const maxScan = Math.min(2, pdf.numPages);
-      for (let p = 1; p <= maxScan; p++) {
-        const page = await pdf.getPage(p);
-        const content = await page.getTextContent();
-        previewText += " " + content.items.map(it => it.str).join(" ");
-      }
-      previewText = previewText.replace(/\s+/g, " ").trim();
-      const snippet = previewText ? previewText.slice(0, 140) : "(Scanned / Image-Only Page 1)";
-
-      let bestId = state.singleTargetChapterId || subjectChapters[0].id;
-      if (!state.singleTargetChapterId) {
-        let bestScore = -1;
-        for (const ch of subjectChapters) {
-          const score = computeTitleSimilarity(previewText + " " + file.name, ch);
-          if (score > bestScore) { bestScore = score; bestId = ch.id; }
+  try {
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      if (!file.name.toLowerCase().endsWith(".pdf")) continue;
+      try {
+        const buf = await file.arrayBuffer();
+        const pdf = await loadPdfDocument(buf);
+        let previewText = "";
+        const maxScan = Math.min(2, pdf.numPages);
+        for (let p = 1; p <= maxScan; p++) {
+          const page = await pdf.getPage(p);
+          const content = await page.getTextContent();
+          previewText += " " + content.items.map(it => it.str).join(" ");
         }
-      }
+        previewText = previewText.replace(/\s+/g, " ").trim();
+        const snippet = previewText ? previewText.slice(0, 140) : "(Scanned / Image-Only Page 1)";
 
-      results.push({
-        file,
-        fileName: file.name,
-        folderName: file.webkitRelativePath ? file.webkitRelativePath.split("/")[0] : state.subject,
-        preview: snippet,
-        matchedChapterId: bestId,
-        include: true
-      });
-    } catch (e) {
-      results.push({
-        file,
-        fileName: file.name,
-        folderName: state.subject,
-        preview: "(Unable to read header preview)",
-        matchedChapterId: state.singleTargetChapterId || subjectChapters[0].id,
-        include: true
-      });
+        let bestId = state.singleTargetChapterId || subjectChapters[0].id;
+        if (!state.singleTargetChapterId) {
+          let bestScore = -1;
+          for (const ch of subjectChapters) {
+            const score = computeTitleSimilarity(previewText + " " + file.name, ch);
+            if (score > bestScore) { bestScore = score; bestId = ch.id; }
+          }
+        }
+
+        results.push({
+          file,
+          fileName: file.name,
+          folderName: file.webkitRelativePath ? file.webkitRelativePath.split("/")[0] : state.subject,
+          preview: snippet,
+          matchedChapterId: bestId,
+          include: true
+        });
+      } catch (e) {
+        results.push({
+          file,
+          fileName: file.name,
+          folderName: state.subject,
+          preview: "(Ready to index PDF)",
+          matchedChapterId: state.singleTargetChapterId || subjectChapters[0].id,
+          include: true
+        });
+      }
+      state.busyProgress = Math.round(((i + 1) / files.length) * 100);
+      render();
+      await new Promise(r => setTimeout(r, 0));
     }
-    state.busyProgress = Math.round(((i + 1) / files.length) * 100);
-    render();
-    await new Promise(r => setTimeout(r, 0));
+  } finally {
+    state.busyTask = "";
+    state.busyProgress = 0;
+    state.singleTargetChapterId = null;
   }
 
-  state.busyTask = "";
-  state.busyProgress = 0;
-  state.singleTargetChapterId = null;
   if (results.length > 0) {
     state.verifyModal = results;
   } else {
@@ -586,56 +590,82 @@ async function confirmAndIndexVerifiedChapters() {
   state.verifyModal = null;
   if (!list.length) { render(); return; }
 
-  for (let fIdx = 0; fIdx < list.length; fIdx++) {
-    const item = list[fIdx];
-    const meta = findChapterMeta(item.matchedChapterId);
-    state.busyTask = `Indexing ${meta.id} (${item.fileName}) [${fIdx + 1}/${list.length}]...`;
-    state.busyProgress = 0;
-    render();
+  state.abortCtrl = new AbortController();
+  let indexedSuccess = 0;
 
-    const buf = await item.file.arrayBuffer();
-    const pdf = await pdfjsLib.getDocument({ data: buf.slice(0) }).promise;
-    const numPages = pdf.numPages;
-    const pages = [];
-    let totalChars = 0;
+  try {
+    for (let fIdx = 0; fIdx < list.length; fIdx++) {
+      if (state.abortCtrl && state.abortCtrl.signal.aborted) break;
+      const item = list[fIdx];
+      const meta = findChapterMeta(item.matchedChapterId);
+      state.busyTask = `Indexing ${meta.id} (${item.fileName}) [${fIdx + 1}/${list.length}]...`;
+      state.busyProgress = 5;
+      render();
+      await new Promise(r => setTimeout(r, 0));
 
-    for (let p = 1; p <= numPages; p++) {
-      const page = await pdf.getPage(p);
-      const tc = await page.getTextContent();
-      const txt = tc.items.map(x => x.str).join(" ").replace(/\s+/g, " ").trim();
-      totalChars += txt.length;
-      const opList = await page.getOperatorList().catch(() => ({ fnArray: [] }));
-      const hasFigures = opList.fnArray.some(fn => fn === pdfjsLib.OPS.paintImageXObject || fn === pdfjsLib.OPS.paintInlineImageXObject);
-      pages.push({ pageNum: p, text: txt, hasFigures });
+      const buf = await item.file.arrayBuffer();
+      const pdf = await loadPdfDocument(buf);
+      const numPages = pdf.numPages || 1;
+      const pages = [];
+      let totalChars = 0;
 
-      if (p % 2 === 0 || p === numPages) {
-        state.busyProgress = Math.round((p / numPages) * 100);
-        render();
-        await new Promise(r => setTimeout(r, 0));
+      for (let p = 1; p <= numPages; p++) {
+        if (state.abortCtrl && state.abortCtrl.signal.aborted) break;
+        const page = await pdf.getPage(p);
+        const tc = await page.getTextContent();
+        const txt = tc.items.map(x => x.str).join(" ").replace(/\s+/g, " ").trim();
+        totalChars += txt.length;
+        pages.push({ pageNum: p, text: txt, hasFigures: true });
+
+        if (p % 2 === 0 || p === numPages) {
+          state.busyProgress = Math.round((p / numPages) * 95);
+          render();
+          await new Promise(r => setTimeout(r, 0));
+        }
       }
+
+      if (state.abortCtrl && state.abortCtrl.signal.aborted) break;
+
+      const avgChars = numPages > 0 ? totalChars / numPages : 0;
+      const isScanned = avgChars < 40;
+      const chapterRecord = {
+        chapterId: item.matchedChapterId,
+        subject: meta.subject,
+        folderName: item.folderName,
+        fileName: item.fileName,
+        numPages,
+        isScanned,
+        pages
+      };
+
+      await dbPut("chapters", chapterRecord);
+      state.indexedMap[item.matchedChapterId] = chapterRecord;
+
+      // Save original PDF blob separately so storage limits never block text indexing
+      try {
+        await dbPut("pdf_blobs", { chapterId: item.matchedChapterId, buffer: buf.slice(0) });
+      } catch (blobErr) {}
+
+      indexedSuccess++;
+      state.busyProgress = 100;
+      render();
+      await new Promise(r => setTimeout(r, 0));
     }
 
-    const avgChars = numPages > 0 ? totalChars / numPages : 0;
-    const isScanned = avgChars < 40;
-    const chapterRecord = {
-      chapterId: item.matchedChapterId,
-      subject: meta.subject,
-      folderName: item.folderName,
-      fileName: item.fileName,
-      numPages,
-      isScanned,
-      pages
-    };
-
-    await dbPut("chapters", chapterRecord);
-    await dbPut("pdf_blobs", { chapterId: item.matchedChapterId, buffer: buf });
-    state.indexedMap[item.matchedChapterId] = chapterRecord;
+    if (indexedSuccess > 0) {
+      state.statusNotice = `Indexed ${indexedSuccess} verified chapter(s) into offline IndexedDB vault.`;
+      state.refreshNeeded = true;
+    }
+  } catch (err) {
+    if (err.message !== "CANCELLED") {
+      state.statusNotice = `Indexing stopped: ${err.message || "Could not read PDF file."}`;
+    }
+  } finally {
+    state.busyTask = "";
+    state.busyProgress = 0;
+    state.abortCtrl = null;
+    render();
   }
-
-  state.busyTask = "";
-  state.busyProgress = 0;
-  state.statusNotice = `Indexed ${list.length} verified chapter(s) into offline IndexedDB vault.`;
-  markRefreshNeeded();
 }
 
 async function renderCroppedFigure(chapterId, pageNum, cropBox) {
@@ -645,7 +675,7 @@ async function renderCroppedFigure(chapterId, pageNum, cropBox) {
   const blobRec = await dbGet("pdf_blobs", chapterId);
   if (!blobRec || !blobRec.buffer) return null;
 
-  const pdf = await pdfjsLib.getDocument({ data: blobRec.buffer.slice(0) }).promise;
+  const pdf = await loadPdfDocument(blobRec.buffer);
   const safePage = Math.max(1, Math.min(pdf.numPages, Number(pageNum) || 1));
   const page = await pdf.getPage(safePage);
   const viewport = page.getViewport({ scale: 1.75 });
@@ -675,7 +705,7 @@ async function renderCroppedFigure(chapterId, pageNum, cropBox) {
 async function renderFullPageJpeg(chapterId, pageNum) {
   const blobRec = await dbGet("pdf_blobs", chapterId);
   if (!blobRec || !blobRec.buffer) return null;
-  const pdf = await pdfjsLib.getDocument({ data: blobRec.buffer.slice(0) }).promise;
+  const pdf = await loadPdfDocument(blobRec.buffer);
   const safePage = Math.max(1, Math.min(pdf.numPages, Number(pageNum) || 1));
   const page = await pdf.getPage(safePage);
   const viewport = page.getViewport({ scale: 1.4 });
@@ -687,7 +717,7 @@ async function renderFullPageJpeg(chapterId, pageNum) {
 }
 
 /* ============================================================================
-   7. PART 1: QUESTION PAPER GENERATOR, SECTION BATCHING & SHUFFLE
+7. PART 1: QUESTION PAPER GENERATOR, SECTION BATCHING & SHUFFLE
    ============================================================================ */
 function getSectionBlueprint(totalMarks) {
   const m = Number(totalMarks) || 80;
@@ -753,7 +783,6 @@ async function generateQuestionPaper() {
   state.selfScores = {};
   state.typedAnswers = {};
 
-  // Load recent deduplication stems
   let avoidStems = [];
   for (const cid of targetChapters) {
     const st = await dbGet("stems", cid);
@@ -806,7 +835,7 @@ Rules:
 3. For MCQ and Assertion-Reasoning, provide 4 options ["(a) ...", "(b) ...", "(c) ...", "(d) ..."].
 4. For Case-Based (4M), provide a 100-140 word passage in "passage" and 3-4 sub-questions in "question".
 5. DIAGRAMS:
-   - ${isMath ? "For geometry, coordinate, graph, or mensuration questions, include a crisp valid black-and-white inline SVG in 'svgDiagram' (<svg viewBox=\"0 0 320 220\">...</svg>) with black strokes (#000000), white/none fill, and clear vertex/dimension labels." : "If a question directly tests a figure from a page marked HAS_FIGURE, include 'pdfCrop': {\"chapterId\": \"...\", \"pageNum\": X, \"cropBox\": [ymin, xmin, ymax, xmax]} using 0-1000 normalized coordinates; otherwise null."}
+  - ${isMath ? "For geometry, coordinate, graph, or mensuration questions, include a crisp valid black-and-white inline SVG in 'svgDiagram' (<svg viewBox=\"0 0 320 220\">...</svg>) with black strokes (#000000), white/none fill, and clear vertex/dimension labels." : "If a question directly tests a figure from a page marked HAS_FIGURE, include 'pdfCrop': {\"chapterId\": \"...\", \"pageNum\": X, \"cropBox\": [ymin, xmin, ymax, xmax]} using 0-1000 normalized coordinates; otherwise null."}
 6. Provide complete CBSE Marking Scheme solutions with **bolded NCERT keywords**, step-wise marks, GTFFSA format (Given, To Find, Figure, Formula, Substitution, Answer with SI units) for numericals, and exact citation {"chapterId": "...", "pageNum": 1}.
 
 Return STRICT JSON matching:
@@ -837,7 +866,6 @@ ${contextText}`;
       }
     }
 
-    // Shuffle within each section so chapters interleave like a real CBSE paper
     const shuffled = shuffleWithinSections(allQuestions);
     const calcMarks = shuffled.reduce((s, q) => s + (Number(q.marks) || 1), 0);
     const durationMin = Math.ceil((calcMarks * 1.5) / 10) * 10;
@@ -852,7 +880,6 @@ ${contextText}`;
       questions: shuffled
     };
 
-    // Save deduplication stems
     for (const cid of targetChapters) {
       const existing = (await dbGet("stems", cid)) || { chapterId: cid, list: [] };
       const added = shuffled.filter(q => q.chapterId === cid).map(q => q.question.slice(0, 90));
@@ -917,7 +944,7 @@ async function preloadPaperCrops(paper) {
 }
 
 /* ============================================================================
-   8. QUIET NON-BLINKING 3-MINUTE EXAM TIMER & SUPERVISOR PASSWORD LOCK (1920)
+8. QUIET NON-BLINKING 3-MINUTE EXAM TIMER & SUPERVISOR PASSWORD LOCK (1920)
    ============================================================================ */
 function startExamTimer(minutes) {
   if (state.examTimerInterval) clearInterval(state.examTimerInterval);
@@ -929,7 +956,6 @@ function startExamTimer(minutes) {
     if (state.examRemainingSec > 0) {
       state.examRemainingSec -= 1;
       const minsLeft = Math.ceil(state.examRemainingSec / 60);
-      // Update display ONLY once every 3 minutes until final 3 minutes
       if (minsLeft <= 3 || (state.examDisplayMin - minsLeft) >= 3) {
         if (state.examDisplayMin !== minsLeft) {
           state.examDisplayMin = minsLeft;
@@ -974,7 +1000,7 @@ function submitSupervisorPassword() {
 }
 
 /* ============================================================================
-   9. DIAGNOSTIC FEEDBACK & REMEDIAL PRACTICE GENERATOR
+9. DIAGNOSTIC FEEDBACK & REMEDIAL PRACTICE GENERATOR
    ============================================================================ */
 async function evaluateAssessment() {
   if (!state.activePaper) return;
@@ -1072,7 +1098,7 @@ function triggerRemedialPractice() {
 }
 
 /* ============================================================================
-   10. PART 2: GROUNDED CBSE SOLVER (EXTRACT QUESTIONS + LOCAL PAGE RETRIEVAL)
+10. PART 2: GROUNDED CBSE SOLVER (EXTRACT QUESTIONS + LOCAL PAGE RETRIEVAL)
    ============================================================================ */
 async function extractQuestionsFromUploads() {
   if (!state.solverFiles.length) {
@@ -1095,7 +1121,7 @@ async function extractQuestionsFromUploads() {
     for (const file of state.solverFiles) {
       if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
         const buf = await file.arrayBuffer();
-        const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+        const pdf = await loadPdfDocument(buf);
         const limit = Math.min(pdf.numPages, 12);
         for (let p = 1; p <= limit; p++) {
           const page = await pdf.getPage(p);
@@ -1144,7 +1170,6 @@ function findTopMatchingPagesForQuestion(qText, chapterIds) {
     const rec = state.indexedMap[cid];
     if (!rec) continue;
     if (rec.isScanned) {
-      // Fallback: pick first 2 pages for Vision inspection
       rec.pages.slice(0, 2).forEach(p => candidates.push({ chapterId: cid, pageNum: p.pageNum, text: p.text, isScanned: true, score: 1 }));
       continue;
     }
@@ -1274,7 +1299,7 @@ Return STRICT JSON:
 }
 
 /* ============================================================================
-   11. OFFLINE JSON VAULT EXPORT / IMPORT & CLEAN PRINT PDF EXPORT
+11. OFFLINE JSON VAULT EXPORT / IMPORT & CLEAN PRINT PDF EXPORT
    ============================================================================ */
 async function exportVaultJSON() {
   const chapters = await dbGetAll("chapters");
@@ -1333,7 +1358,7 @@ function triggerCleanPrint(includeSolutions) {
 }
 
 /* ============================================================================
-   12. MARKDOWN BOLDING HELPER & SCROLL/PAGE ESTIMATOR
+12. MARKDOWN BOLDING HELPER & SCROLL/PAGE ESTIMATOR
    ============================================================================ */
 function escHtml(str) {
   return String(str || "")
@@ -1375,7 +1400,7 @@ window.addEventListener("scroll", () => {
 }, { passive: true });
 
 /* ============================================================================
-   13. CROP ADJUSTER MODAL
+13. CROP ADJUSTER MODAL
    ============================================================================ */
 async function openCropAdjustModal(qIndex) {
   const q = state.activePaper?.questions?.[qIndex];
@@ -1404,7 +1429,7 @@ async function applyCropAdjustment() {
 }
 
 /* ============================================================================
-   14. SYNCHRONOUS UI RENDERER
+14. SYNCHRONOUS UI RENDERER
    ============================================================================ */
 function render() {
   const root = document.getElementById("app");
@@ -1598,7 +1623,7 @@ function toggleChapterSelection(cid, checked) {
 }
 
 /* ============================================================================
-   15. PART 1 UI: GENERATOR CONTROLS + PURE B&W EXAM READER + ASSESSMENT
+15. PART 1 UI: GENERATOR CONTROLS + PURE B&W EXAM READER + ASSESSMENT
    ============================================================================ */
 function renderPart1() {
   const allSubjChapters = getAllChaptersForSubject(state.subject);
@@ -1932,7 +1957,7 @@ function toggleFullScreenReader(isSolver) {
 }
 
 /* ============================================================================
-   16. PART 2 UI: STRICT BLACK-AND-WHITE GROUNDED CBSE BOARD SOLVER
+16. PART 2 UI: STRICT BLACK-AND-WHITE GROUNDED CBSE BOARD SOLVER
    ============================================================================ */
 function renderPart2() {
   const solved = state.activeSolvedPaper;
@@ -2100,7 +2125,7 @@ function renderSolvedSheet(solved) {
 }
 
 /* ============================================================================
-   17. MODALS: API KEY, VERIFY CHAPTER MAPPING, SUPERVISOR PASSWORD & CROP
+17. MODALS: API KEY, VERIFY CHAPTER MAPPING, SUPERVISOR PASSWORD & CROP
    ============================================================================ */
 function renderModals() {
   const allSubjChapters = getAllChaptersForSubject(state.subject);
@@ -2227,7 +2252,7 @@ function renderModals() {
 }
 
 /* ============================================================================
-   18. SYNCHRONOUS BOOTSTRAP FOLLOWED BY NON-BLOCKING INDEXEDDB HYDRATION
+18. SYNCHRONOUS BOOTSTRAP FOLLOWED BY NON-BLOCKING INDEXEDDB HYDRATION
    ============================================================================ */
 render();
 
